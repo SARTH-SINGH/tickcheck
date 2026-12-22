@@ -21,9 +21,12 @@ from pydantic import BaseModel, ConfigDict
 from tickcheck.model import Kind
 from tickcheck.synth.clean import LEVELS, clean
 
-PLACES: Final = 6
-"""How often each injector strikes by default. Few enough that a report, which shows the first 20
-violations of a check, shows them all."""
+MAX_LABELS: Final = 20
+"""A report shows this many violations of a check. Labels beyond it could never be compared."""
+
+PLACES: Final = 4
+"""How often each injector strikes by default. Five injectors can trip the same check at every
+place before it has too many labels."""
 
 _SPACING: Final[Mapping[Kind, int]] = {"trades": 200, "quotes": 200, "book_l2": 20, "bars": 60}
 """Rows of one symbol (snapshots, for books) that belong to one place."""
@@ -81,6 +84,10 @@ class Injector(ABC):
     """Puts one kind of error into clean data.
 
     List instances in `INJECTORS` in a module called `inject_*.py`. It is found by itself.
+
+    All injectors for one kind of data share `MAX_LABELS` labels for each check. One that trips a
+    check once at each place takes `PLACES` of them. When a check runs out, let the injector that
+    is not mainly for it do the harm that trips it at fewer of its places.
     """
 
     name: ClassVar[str]
