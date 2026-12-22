@@ -16,7 +16,7 @@ from pathlib import Path
 
 from pydantic import ValidationError
 
-from tickcheck.model import CheckResult, Report
+from tickcheck.report import CheckResult, Report
 from tickcheck.synth import Label, Labels
 
 

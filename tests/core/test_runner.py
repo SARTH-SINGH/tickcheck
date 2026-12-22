@@ -10,8 +10,9 @@ import pytest
 import tickcheck
 from tickcheck import ConfigError, checks
 from tickcheck.checks.base import Check, Context, Rows
-from tickcheck.model import MAX_SAMPLES, Backend, Kind, Scalar
+from tickcheck.model import Backend, Kind, Scalar
 from tickcheck.params import CheckParams
+from tickcheck.report import MAX_SAMPLES
 
 BACKENDS: tuple[Backend, ...] = ("polars", "duckdb")
 
