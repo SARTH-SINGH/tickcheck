@@ -40,6 +40,12 @@ class PriceJumpParams(CheckParams):
 
 
 class PriceJump(Check[PriceJumpParams]):
+    """A bar is a violation when |ln(close / previous close)| > threshold.
+
+    The previous close is the one of the bar before it with the same symbol. A move within 5 % of a
+    common split is reported with its name, such as 2:1.
+    """
+
     name = "price_jump"
     kinds = frozenset({"bars"})
     fields = {"previous_close": pl.Float64(), "close": pl.Float64(), "split": pl.String()}

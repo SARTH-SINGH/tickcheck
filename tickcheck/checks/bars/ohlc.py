@@ -29,6 +29,11 @@ class OhlcParams(CheckParams):
 
 
 class OhlcConsistency(Check[OhlcParams]):
+    """A bar is a violation unless low <= open <= high, low <= close <= high and volume >= 0.
+
+    Equal values are fine. A bar is reported once, with every rule it breaks.
+    """
+
     name = "ohlc_consistency"
     kinds = frozenset({"bars"})
     fields = {"rules": pl.String(), **COLUMNS["bars"]}
