@@ -1,0 +1,5 @@
+# The checks to run on quotes. Each one is on the list at
+# https://broiisapro.github.io/tickcheck/checks/
+kind: quotes
+checks:
+  nonpositive_values:
