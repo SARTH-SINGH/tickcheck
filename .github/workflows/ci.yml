@@ -156,6 +156,7 @@ jobs:
           uv pip install --python "$RUNNER_TEMP/clean" dist/*.whl
           cd "$RUNNER_TEMP"
           clean/bin/python -c "import tickcheck; print(tickcheck.__version__, tickcheck.__file__)"
+          clean/bin/python -c "from importlib.resources import files; assert (files('tickcheck') / 'py.typed').is_file()"
 
   required:
     # The one check that merging depends on. It always runs, because GitHub counts a skipped
