@@ -45,6 +45,7 @@ docs = [
 ]
 
 [project.urls]
+Documentation = "https://broiisapro.github.io/tickcheck/"
 Repository = "https://github.com/broiisapro/tickcheck"
 Issues = "https://github.com/broiisapro/tickcheck/issues"
 
