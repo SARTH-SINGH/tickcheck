@@ -213,7 +213,10 @@ def _from_csv(paths: list[str], config: Config) -> _Input:
 
 
 def _without_empty_end(cells: pl.DataFrame) -> pl.DataFrame:
-    """Leave out empty lines at the end. Others stay, so that row numbers match the file."""
+    """Leave out lines without any value at the end, also those of only commas.
+
+    Others stay, so that row numbers match the file.
+    """
     filled = cells.select(pl.any_horizontal(pl.all().is_not_null()).arg_true().max()).item()
     return cells.head(0 if filled is None else filled + 1)
 
