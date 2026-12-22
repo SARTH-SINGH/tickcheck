@@ -29,6 +29,7 @@ def test_every_check_follows_the_interface(name: str) -> None:
     assert set(check.fields.values()) <= allowed
     assert not {"row", "symbol", "ts_ns"} & set(check.fields)
     assert issubclass(check.Params, CheckParams)
+    assert type(check).__doc__, "`tickcheck explain` prints the docstring of the class"
     for field, info in check.Params.model_fields.items():
         assert not info.is_required(), f"{field} has no default"
         assert info.description, f"{field} has no description"
