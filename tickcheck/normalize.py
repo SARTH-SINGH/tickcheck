@@ -277,20 +277,26 @@ def _cast_text(cells: pl.Series, dtype: pl.DataType, name: str, where: str) -> p
 def _parse_times(cells: pl.Series, config: Config, where: str) -> pl.Series:
     if config.ts_unit is not None:
         return _cast_text(cells, pl.Int64(), "ts", where).alias(cells.name)
-    # Only ISO 8601: 08/03/2026 is two different days, depending on who wrote it.
+    with _reading(where):
+        times = parse_iso(cells)
+    hint = "is not an ISO 8601 time, or out of range. For whole numbers, set ts_unit"
+    _all_converted(cells, times, "ts", where, hint)
+    return times
+
+
+def parse_iso(cells: pl.Series) -> pl.Series:
+    """ISO 8601 text as UTC times in nanoseconds. What can't be read becomes null."""
+    # Nothing but ISO: 08/03/2026 is two different days, depending on who wrote it.
     iso = cells.set(~cells.str.contains(_ISO_DATE), None)
-    hint = "is not an ISO 8601 time. For whole numbers, set ts_unit"
-    _all_converted(cells, iso, "ts", where, hint)
     if iso.null_count() == len(iso):
         return iso.cast(pl.Datetime("ns", "UTC"))
-    with _reading(where):
-        coarse = iso.str.to_datetime(time_unit="us", time_zone="UTC", strict=False)
-        # Asking for nanoseconds turns the year 9999 into another year without an error.
-        fits = coarse.to_physical().is_between(_INT64[0] // 1000 + 1, _INT64[-1] // 1000 - 1)
-        iso = iso.set(~fits, None)
-        times = iso.str.to_datetime(time_unit="ns", time_zone="UTC", strict=False)
-    _all_converted(cells, times, "ts", where, "is not written like the others, or out of range")
-    return times
+    # Asking for nanoseconds turns the year 9999 into another year without an error.
+    coarse = iso.str.to_datetime(time_unit="us", time_zone="UTC", strict=False).to_physical()
+    fits = coarse.is_between(_INT64[0] // 1000 + 1, _INT64[-1] // 1000 - 1)
+    iso = iso.set(~fits, None)
+    if iso.null_count() == len(iso):
+        return iso.cast(pl.Datetime("ns", "UTC"))
+    return iso.str.to_datetime(time_unit="ns", time_zone="UTC", strict=False)
 
 
 def _all_converted(
