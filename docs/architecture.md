@@ -85,6 +85,10 @@ market had been open before it. The open time between two moments is then two lo
 subtraction, through nights, holidays, lunch breaks and clock changes. `join_polars` and `join_sql`
 do the lookup in each engine, and no check does its own.
 
+Sessions are known from 1900 to 2100, or for as much of that as the exchange's calendar covers.
+Tokyo's, for example, starts in 1997. At any other time the market counts as closed. One broken
+time in the data therefore doesn't end the run, and the other checks still give their results.
+
 ## How equality is tested
 
 - `tests/test_parity.py` runs every check on messy fixed data and on generated tables, with both
