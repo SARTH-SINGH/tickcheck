@@ -1,4 +1,4 @@
-"""The code on the docs pages runs, and prints what the pages say it prints."""
+"""The code in the README and on the docs pages runs, and prints what they say it prints."""
 
 import re
 import subprocess
@@ -12,6 +12,7 @@ import yaml
 import tickcheck
 
 DOCS = Path(__file__).parents[2] / "docs"
+README = DOCS.parent / "README.md"
 HOME = DOCS / "index.md"
 CONFIGURATION = DOCS / "guide" / "configuration.md"
 
@@ -24,7 +25,7 @@ def blocks(page: Path, language: str) -> list[str]:
 def examples() -> list[object]:
     """Each program on a page, with the output block that follows it."""
     found = []
-    for page in (HOME, CONFIGURATION):
+    for page in (README, HOME, CONFIGURATION):
         text = page.read_text(encoding="utf-8")
         pairs = re.findall(
             r"^```python\n(.*?)^```$(?:(?!^```).)*^```text\n(.*?)^```$", text, re.M | re.S
@@ -71,3 +72,11 @@ def test_every_config_shown_is_accepted() -> None:
     for part in shown:
         if "kind" not in part:
             tickcheck.load_config({"kind": "trades", **part})
+
+
+def test_the_readme_links_work_away_from_the_repository() -> None:
+    # The package index shows the README too, where a relative link goes nowhere.
+    links = re.findall(r"\]\(([^)]+)\)", README.read_text(encoding="utf-8"))
+    assert links
+    for link in links:
+        assert link.startswith("https://"), link
