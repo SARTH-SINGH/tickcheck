@@ -27,10 +27,13 @@ classifiers = [
 ]
 dependencies = [
     "exchange-calendars>=4.13.4,<5",
+    "jinja2>=3.1",
+    "markupsafe>=2",
     "numpy>=2",
     "polars>=2,<3",
     "pydantic>=2.7,<3",
     "pyyaml>=6.0.1",
+    "typer>=0.26,<1",
 ]
 
 [project.optional-dependencies]
@@ -43,6 +46,12 @@ docs = [
     "mkdocs-material>=9.7",
     "mkdocs>=1.6,<2",
 ]
+
+[project.scripts]
+tickcheck = "tickcheck.cli:app"
+
+[project.entry-points.pytest11]
+tickcheck = "tickcheck.pytest_plugin"
 
 [project.urls]
 Documentation = "https://broiisapro.github.io/tickcheck/"
