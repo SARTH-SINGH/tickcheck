@@ -98,6 +98,7 @@ class TimestampResolution(Check[ResolutionParams]):
             f"WHEN ts_ns BETWEEN {low} AND {high} THEN '{unit}'"
             for unit, low, high in _other_units(params, ctx)
         )
+        # WHEN false, because a CASE can't be empty, and there may be no other unit.
         query = f"""
             SELECT row, symbol, ts_ns, CASE {likely} WHEN false THEN '' END AS likely_unit,
                 NULL::VARCHAR AS actual_unit
@@ -121,7 +122,7 @@ class TimestampResolution(Check[ResolutionParams]):
 
     def describe(self, violation: Mapping[str, Scalar]) -> str:
         if violation["actual_unit"] is not None:
-            return f"every time in the data is a whole number of {violation['actual_unit']}"
+            return f"every plausible time is a whole number of {violation['actual_unit']}"
         message = f"{format_ts(int(violation['ts_ns'] or 0))} is not plausible"
         if violation["likely_unit"] is not None:
             message += f", but it is if ts counts {violation['likely_unit']}"

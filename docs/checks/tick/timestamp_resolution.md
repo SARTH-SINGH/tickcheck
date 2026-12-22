@@ -64,7 +64,7 @@ for sample in result.samples:
 
 ```text
 fail 2
-0 ACME every time in the data is a whole number of s
+0 ACME every plausible time is a whole number of s
 1 ACME 1970-01-01T00:29:33.063001000Z is not plausible, but it is if ts counts ms
 ```
 

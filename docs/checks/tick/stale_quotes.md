@@ -9,8 +9,8 @@ Works on quotes.
 
 ## Definition
 
-A quote is a violation when the open-market time since the previous quote of the same symbol is
-\> `max_gap`.
+A quote is a violation when the open-market time since the previous quote of the same symbol is more
+than `max_gap`.
 
 - Open-market time counts only while the market is open by the
   [`sessions`](../../guide/configuration.md#sessions) in your config. Nights, weekends, holidays and

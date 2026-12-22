@@ -111,7 +111,7 @@ def test_limits_in_the_wrong_order_are_refused(find: Finder) -> None:
     [
         ("ms", None, "1970-01-01T00:00:00.000000007Z is not plausible, but it is if ts counts ms"),
         (None, None, "1970-01-01T00:00:00.000000007Z is not plausible"),
-        (None, "s", "every time in the data is a whole number of s"),
+        (None, "s", "every plausible time is a whole number of s"),
     ],
 )
 def test_resolution_messages(likely: str | None, actual: str | None, message: str) -> None:
