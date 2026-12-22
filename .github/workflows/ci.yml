@@ -157,6 +157,11 @@ jobs:
           cd "$RUNNER_TEMP"
           clean/bin/python -c "import tickcheck; print(tickcheck.__version__, tickcheck.__file__)"
           clean/bin/python -c "from importlib.resources import files; assert (files('tickcheck') / 'py.typed').is_file()"
+          clean/bin/tickcheck explain nonpositive_values
+          printf 'ts,symbol,price,size\n2026-03-09,A,1,1\n' > data.csv
+          printf 'kind: trades\nchecks:\n  nonpositive_values:\n' > config.yaml
+          clean/bin/tickcheck run --config config.yaml --html report.html data.csv
+          grep -q '<h1 class="pass">OK</h1>' report.html
 
   required:
     # The one check that merging depends on. It always runs, because GitHub counts a skipped
