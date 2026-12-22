@@ -32,8 +32,8 @@ A `book_l2` input holds full snapshots: the rows with the same symbol and time a
 The order of the rows is taken as the order in which the data arrived. A missing value, NaN or
 infinity is never counted as an error. A row that a check can't judge is counted as skipped.
 
-Empty lines at the end of a CSV file are ignored. Anywhere else, an empty line is a row without
-values, so that row numbers match the file.
+Lines without any value at the end of a CSV file are ignored, also those of only commas. Anywhere
+else, such a line is a row without values, so that row numbers match the file.
 
 ### Column names
 
