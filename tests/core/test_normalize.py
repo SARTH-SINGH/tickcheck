@@ -395,6 +395,25 @@ def test_csv_cells_that_cannot_be_read(
     assert named in str(caught.value)
 
 
+@pytest.mark.parametrize("ending", ["", "\n", "\n\n", "\n\n\n", "\r\n\r\n"])
+def test_empty_lines_at_the_end_of_a_csv_are_not_rows(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path, ending: str
+) -> None:
+    text = "ts,symbol,price,size\n1,A,1.5,1\n\n2,A,1.5,1"
+    (tmp_path / "a.csv").write_bytes((text + ending).encode())
+    (tmp_path / "b.csv").write_bytes((text + ending).encode())
+    got = in_both(con, str(tmp_path / "*.csv"), Config(kind="trades", ts_unit="ns"))
+    # An empty line in the middle stays a row, so that row numbers still match the file.
+    assert got["ts_ns"].to_list() == [1, None, 2, 1, None, 2]
+
+
+def test_a_csv_of_only_empty_lines_has_no_rows(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    (tmp_path / "a.csv").write_text("ts,symbol,price,size\n\n\n")
+    assert in_both(con, tmp_path / "a.csv", Config(kind="trades", ts_unit="ns")).is_empty()
+
+
 def test_text_times_in_a_column_may_have_other_offsets_and_decimals(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:
