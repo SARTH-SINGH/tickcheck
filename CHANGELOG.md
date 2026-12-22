@@ -12,6 +12,9 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - Add trading sessions from exchange calendars or custom hours
 - Add exact parameter types for lengths of time and moments
 - Add the check interface, runner and nonpositive_values
+- Generate clean market data and injected errors with labels
+- Add scripts that score a report and compare two
+- Give the report its own module and a fixed JSON form
 
 ### Fixed
 
@@ -20,3 +23,5 @@ All notable changes to this project. Versions follow [semantic versioning](https
 ### Documentation
 
 - Add the documentation site with install, quick start, configuration and check list
+- Add the changelog
+- Describe the architecture for contributors
