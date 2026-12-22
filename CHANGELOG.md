@@ -15,6 +15,7 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - Generate clean market data and injected errors with labels
 - Add scripts that score a report and compare two
 - Give the report its own module and a fixed JSON form
+- Leave room for five injectors that trip the same check
 
 ### Fixed
 
