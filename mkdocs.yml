@@ -1,0 +1,55 @@
+# There is no `nav`, so a new page appears in the menu without an edit here.
+site_name: tickcheck
+site_description: Data-quality checks for market data, on Polars and DuckDB.
+site_url: https://broiisapro.github.io/tickcheck/
+repo_url: https://github.com/broiisapro/tickcheck
+repo_name: broiisapro/tickcheck
+
+theme:
+  name: material
+  font: false # no request to another site just to show the text
+  features:
+    - content.code.copy
+    - navigation.footer
+    - navigation.indexes
+    - navigation.sections
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+plugins:
+  - search
+
+# Adds the list of checks to their index page.
+hooks:
+  - docs/_hooks.py
+
+exclude_docs: |
+  /_hooks.py
+  __pycache__/
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.inlinehilite
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+validation:
+  links:
+    anchors: warn
+    unrecognized_links: warn
