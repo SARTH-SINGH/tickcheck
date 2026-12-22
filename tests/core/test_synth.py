@@ -11,9 +11,11 @@ import polars as pl
 import pytest
 from conftest import find_on_both
 
+import tickcheck
 from tickcheck.checks import registry
 from tickcheck.checks.base import Context
 from tickcheck.model import COLUMNS, KINDS, Kind
+from tickcheck.report import MAX_SAMPLES
 from tickcheck.synth import Label, Labels, base, generate
 from tickcheck.synth.__main__ import main
 from tickcheck.synth.clean import (
@@ -85,7 +87,32 @@ def test_label_names_exist_and_fit_in_a_report(kind: Kind) -> None:
     _, labels = generate(kind, ROWS, inject="all")
     assert set(labels.checks) <= NAMES
     for name, found in labels.checks.items():
-        assert 0 < len(found) <= 20, f"{name}: a report shows 20 violations"
+        assert 0 < len(found) <= base.MAX_LABELS, f"{name}: see the docstring of Injector"
+
+
+def test_five_injectors_can_trip_the_same_check(monkeypatch: pytest.MonkeyPatch) -> None:
+    class Negative(base.Injector):
+        kinds = frozenset({"trades"})
+
+        def __init__(self, number: int) -> None:
+            self.name = f"negative_{number}"  # type: ignore[misc]
+
+        def inject(
+            self,
+            data: pl.DataFrame,
+            places: Sequence[int],
+            tools: base.Tools,  # noqa: ARG002
+        ) -> tuple[pl.DataFrame, base.Marks]:
+            marks = {"nonpositive_values": places}
+            return base.change(data, places, size=[-1.0] * len(places)), marks
+
+    monkeypatch.setattr(base, "injectors", lambda: tuple(Negative(n) for n in range(5)))
+    data, labels = generate("trades", ROWS, inject="all")
+    assert len(labels.checks["nonpositive_values"]) == base.MAX_LABELS == MAX_SAMPLES
+    config = {"kind": "trades", "checks": {"nonpositive_values": None}}
+    [result] = tickcheck.run(data, config).results
+    shown = {Label(row=s.row, symbol=s.symbol, ts_ns=s.ts_ns) for s in result.samples}
+    assert shown == set(labels.checks["nonpositive_values"])
 
 
 @pytest.mark.parametrize("rows", [60_000, 300_000])

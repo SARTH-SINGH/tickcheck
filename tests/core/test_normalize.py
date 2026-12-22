@@ -407,6 +407,16 @@ def test_empty_lines_at_the_end_of_a_csv_are_not_rows(
     assert got["ts_ns"].to_list() == [1, None, 2, 1, None, 2]
 
 
+def test_lines_of_only_commas_at_the_end_count_as_empty(
+    con: duckdb.DuckDBPyConnection, tmp_path: Path
+) -> None:
+    """Spreadsheets write them below the data. They hold nothing that a check could judge."""
+    text = "ts,symbol,price,size\n1,A,1.5,1\n,,,\n2,A,1.5,1\n,,,\n\n,,,\n"
+    (tmp_path / "a.csv").write_text(text)
+    got = in_both(con, tmp_path / "a.csv", Config(kind="trades", ts_unit="ns"))
+    assert got["ts_ns"].to_list() == [1, None, 2]
+
+
 def test_a_csv_of_only_empty_lines_has_no_rows(
     con: duckdb.DuckDBPyConnection, tmp_path: Path
 ) -> None:
