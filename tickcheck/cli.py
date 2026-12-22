@@ -16,7 +16,9 @@ import typer
 
 from tickcheck import __version__
 from tickcheck.checks import get_check
-from tickcheck.model import Backend, TickcheckError
+from tickcheck.config import load_config
+from tickcheck.model import Backend, Kind, TickcheckError
+from tickcheck.profile import suggest
 from tickcheck.runner import run
 
 app = typer.Typer(
@@ -83,6 +85,39 @@ def run_command(
         if html_out is not None:
             html_out.write_text(report.to_html(), encoding="utf-8")
     raise typer.Exit(report.exit_code)
+
+
+@app.command("profile")
+def profile_command(
+    data: Annotated[
+        list[str],
+        typer.Argument(help="Parquet or CSV files, or patterns. Together they are one table."),
+    ],
+    config: Annotated[
+        Path | None,
+        typer.Option("--config", "-c", help="What the data is. Its checks are ignored."),
+    ] = None,
+    kind: Annotated[
+        Kind | None, typer.Option(help="What the data is, if its columns don't make it clear.")
+    ] = None,
+    sessions: Annotated[
+        str | None, typer.Option(help="The code of the exchange's calendar, such as XNYS.")
+    ] = None,
+) -> None:
+    """Suggest a config for data files, with limits measured from them.
+
+    Prints YAML that `tickcheck run --config` accepts. Read it before you rely on it: the
+    suggestions describe this data, whether it is good or bad.
+    """
+    with _exit_2_on_mistakes():
+        known: dict[str, object] = {}
+        if config is not None:
+            known = load_config(config).model_dump(exclude_unset=True)
+        if kind is not None:
+            known["kind"] = kind
+        if sessions is not None:
+            known["sessions"] = sessions
+        typer.echo(suggest(data, known).to_yaml(), nl=False)
 
 
 @app.command()

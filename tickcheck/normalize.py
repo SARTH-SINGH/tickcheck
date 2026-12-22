@@ -95,6 +95,27 @@ def normalize_duckdb(con: "DuckDBPyConnection", data: Data, config: Config, tabl
     return info
 
 
+def column_names(data: Data) -> list[str]:
+    """The names of the columns, without reading the data. Of files, those of the first."""
+    if isinstance(data, pl.DataFrame):
+        return data.columns
+    if isinstance(data, pl.LazyFrame):
+        with _reading("the data"):
+            return data.collect_schema().names()
+    if _is_relation(data):
+        return list(data.columns)  # type: ignore[union-attr]
+    items = [data] if isinstance(data, str | os.PathLike) else data
+    if not isinstance(items, Sequence):
+        raise DataError(f"can't read data of type {type(data).__name__}")
+    paths = [path for item in items for path in _expand(item)]
+    if not paths:
+        raise DataError("no files to read")
+    with _reading(paths[0]):
+        if _format(paths[0]) == "parquet":
+            return list(pl.read_parquet_schema(paths[0]))
+        return pl.read_csv(paths[0], infer_schema=False, n_rows=0).columns
+
+
 # ---------------------------------------------------------------- opening the input
 
 
