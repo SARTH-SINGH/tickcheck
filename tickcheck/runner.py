@@ -68,7 +68,7 @@ def run(
     with open_data(data, config, backend) as opened:
         for check, params, _ in planned:
             opened.refuse_problems(check, params)
-        results = tuple(_result(opened, *plan) for plan in planned)
+        results = tuple(judge(opened, *plan) for plan in planned)
         info = opened.info
     return Report(
         tickcheck_version=__version__,
@@ -99,8 +99,7 @@ def plan_check(name: str, params: Mapping[str, Any], kind: Kind) -> tuple[AnyChe
 def open_data(data: Data, config: Config, backend: Backend) -> Iterator["OpenData"]:
     """Normalize `data` for one engine, ready for any number of checks."""
     if backend == "polars":
-        frame, info = normalize_polars(data, config)
-        yield _InPolars(info, _context(config, info), frame)
+        yield open_polars(data, config)
     elif backend == "duckdb":
         try:
             import duckdb
@@ -118,6 +117,12 @@ def open_data(data: Data, config: Config, backend: Backend) -> Iterator["OpenDat
             yield _InDuckDB(info, ctx, con)
     else:
         raise ConfigError(f"there is no backend {backend!r}, only {', '.join(get_args(Backend))}")
+
+
+def open_polars(data: Data, config: Config) -> "InPolars":
+    """`open_data` for Polars, which has nothing to close."""
+    frame, info = normalize_polars(data, config)
+    return InPolars(info, _context(config, info), frame)
 
 
 def _context(config: Config, info: DataInfo) -> Context:
@@ -163,20 +168,22 @@ class OpenData(ABC):
         """Run the check, on the rows chosen last if `filtered`."""
 
 
-class _InPolars(OpenData):
+class InPolars(OpenData):
+    """Normalized data as a LazyFrame."""
+
     def __init__(self, info: DataInfo, ctx: Context, frame: pl.LazyFrame) -> None:
         super().__init__(info, ctx)
-        self._frame = self._kept = frame
+        self.frame = self._kept = frame
 
     def _keep(self, every: tuple[str, ...], some: tuple[str, ...]) -> int:
         rule = pl.all_horizontal(pl.lit(True), *(pl.col(c).is_not_null() for c in every))
         if some:
             rule &= pl.any_horizontal(pl.col(c).is_not_null() for c in some)
-        self._kept = self._frame.filter(rule)
+        self._kept = self.frame.filter(rule)
         return int(self._kept.select(pl.len()).collect().item())
 
     def _violations(self, check: AnyCheck, params: CheckParams, filtered: bool) -> pl.DataFrame:
-        frame = self._kept if filtered else self._frame
+        frame = self._kept if filtered else self.frame
         return check.polars(frame, params, self.ctx).collect()
 
 
@@ -201,9 +208,10 @@ class _InDuckDB(OpenData):
         return violations
 
 
-def _result(
+def judge(
     opened: OpenData, check: AnyCheck, params: CheckParams, severity: Severity
 ) -> CheckResult:
+    """Run one check. If it breaks, that is its result."""
     shown = params.model_dump(mode="json")
     try:
         found = opened.find(check, params)
