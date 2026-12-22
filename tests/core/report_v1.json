@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "tickcheck_version": "0.1.0",
+  "kind": "trades",
+  "backend": "polars",
+  "rows": 9007199254740994,
+  "symbols": 2,
+  "first_ts": "1970-01-01T00:00:00.000000000Z",
+  "last_ts": null,
+  "results": [
+    {
+      "check": "pass_error",
+      "status": "pass",
+      "severity": "error",
+      "params": {
+        "gap": "5s",
+        "limit": 1.5,
+        "columns": [
+          "a",
+          "b"
+        ],
+        "until": null
+      },
+      "rows_checked": 1,
+      "rows_skipped": 0,
+      "violations": 0,
+      "samples": [],
+      "error": null
+    },
+    {
+      "check": "fail_warn",
+      "status": "fail",
+      "severity": "warn",
+      "params": {},
+      "rows_checked": 1,
+      "rows_skipped": 0,
+      "violations": 3,
+      "samples": [
+        {
+          "row": 9007199254740993,
+          "symbol": "A",
+          "ts_ns": 1772980200123456789,
+          "fields": {
+            "whole": 4611686018427387905,
+            "part": 0.30000000000000004,
+            "text": "x\"<é",
+            "switch": true,
+            "none": null
+          },
+          "message": "expected 101, received 103"
+        },
+        {
+          "row": 0,
+          "symbol": null,
+          "ts_ns": null,
+          "fields": {},
+          "message": ""
+        },
+        {
+          "row": null,
+          "symbol": "B",
+          "ts_ns": 1772980200123456789,
+          "fields": {},
+          "message": "no bar"
+        }
+      ],
+      "error": null
+    },
+    {
+      "check": "skipped_info",
+      "status": "skipped",
+      "severity": "info",
+      "params": {},
+      "rows_checked": 0,
+      "rows_skipped": 1,
+      "violations": 0,
+      "samples": [],
+      "error": null
+    },
+    {
+      "check": "error_error",
+      "status": "error",
+      "severity": "error",
+      "params": {},
+      "rows_checked": 0,
+      "rows_skipped": 0,
+      "violations": 0,
+      "samples": [],
+      "error": "ValueError: broken"
+    }
+  ],
+  "summary": {
+    "ok": false,
+    "passed": 1,
+    "failed": 1,
+    "skipped": 1,
+    "errors": 1,
+    "violations": 3
+  }
+}

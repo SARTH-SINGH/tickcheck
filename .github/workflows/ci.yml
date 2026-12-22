@@ -77,7 +77,7 @@ jobs:
       - run: uv sync --frozen --all-extras
       - name: Check the Python version is the one asked for
         run: uv run --no-sync python -c "import sys; assert sys.version.startswith('${{ matrix.python }}.'), sys.version"
-      - run: uv run --no-sync pytest -q
+      - run: uv run --no-sync pytest -q -n auto
 
   tests-lowest:
     # The oldest versions pyproject.toml allows, on the oldest Python.
@@ -95,7 +95,7 @@ jobs:
       - run: uv venv
       - run: uv pip install --resolution lowest-direct --editable '.[duckdb]' --group dev
       - run: uv pip list
-      - run: uv run --no-sync pytest -q
+      - run: uv run --no-sync pytest -q -n auto
 
   parity:
     if: ${{ !github.event.pull_request.draft }}
@@ -112,7 +112,7 @@ jobs:
       - name: Compare both engines
         run: |
           if [ -f tests/test_parity.py ]; then
-            uv run --no-sync pytest -q tests/test_parity.py
+            uv run --no-sync pytest -q -n auto tests/test_parity.py
           else
             echo "::notice::There is no tests/test_parity.py yet, so nothing was compared."
           fi

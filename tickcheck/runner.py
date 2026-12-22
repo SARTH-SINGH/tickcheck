@@ -19,19 +19,15 @@ from tickcheck.checks import get_check
 from tickcheck.checks.base import AnyCheck, Context
 from tickcheck.config import Config, explain, load_config
 from tickcheck.model import (
-    MAX_SAMPLES,
     Backend,
-    CheckResult,
     ConfigError,
     Kind,
-    Report,
-    Sample,
     Severity,
-    Summary,
     format_ts,
 )
 from tickcheck.normalize import Data, DataInfo, normalize_duckdb, normalize_polars
 from tickcheck.params import CheckParams
+from tickcheck.report import MAX_SAMPLES, CheckResult, Report, Sample, Summary
 from tickcheck.sessions import SessionTable
 
 if TYPE_CHECKING:
