@@ -7,6 +7,7 @@ import duckdb
 import polars as pl
 import pytest
 
+import tickcheck
 from tickcheck.config import Config, load_config
 from tickcheck.model import ConfigError
 from tickcheck.sessions import SessionTable
@@ -125,6 +126,67 @@ def test_nulls_unordered_times_and_times_before_the_table() -> None:
     found = look_up(got, [40, None, 5, 31, 20, 25, 10])
     assert found["open_time_ns"].to_list() == [15, None, 0, 11, 10, 10, 0]
     assert found["close_ns"].to_list() == [35, None, None, 35, 20, 20, 20]
+
+
+ALWAYS = {
+    "timezone": "UTC",
+    "hours": "00:00-00:00",
+    "days": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+}
+GOOD = [at("2026-03-09T01:00"), at("2026-03-09T14:30"), at("2026-03-10T14:45")]
+BAD = {
+    "zero": [0],
+    "milliseconds stored as nanoseconds": [ts // 10**6 for ts in GOOD],
+    "the smallest": [-(2**63)],
+    "the largest": [2**63 - 1],
+    "both ends": [-(2**63), 2**63 - 1],
+}
+
+
+@pytest.mark.parametrize("bad", BAD.values(), ids=BAD)
+@pytest.mark.parametrize(
+    "sessions",
+    ["XTKS", "XHKG", "XNYS", "24/7", NEW_YORK, ALWAYS],
+    ids=lambda s: s if isinstance(s, str) else s["timezone"],
+)
+def test_bad_times_do_not_disturb_the_others(sessions: Any, bad: list[int]) -> None:
+    """One broken time must be reported by a check, not end the run."""
+    config = load_config({"kind": "trades", "sessions": sessions}).sessions
+    assert config is not None
+    alone = look_up(SessionTable.build(config, GOOD[0], GOOD[-1]), [*GOOD])
+    times = [*GOOD, *bad]
+    with_bad = look_up(SessionTable.build(config, min(times), max(times)), [*times])
+    columns = ["open_ns", "close_ns"]
+    assert with_bad.head(len(GOOD)).select(columns).equals(alone.select(columns))
+    differences = pl.col("open_time_ns").diff()
+    assert with_bad.head(len(GOOD)).select(differences).equals(alone.select(differences))
+
+    trades = pl.DataFrame({"ts": times}).with_columns(symbol=pl.lit("A"), price=1.0, size=1.0)
+    run_config = {
+        "kind": "trades",
+        "ts_unit": "ns",
+        "sessions": sessions,
+        "checks": {"nonpositive_values": None},
+    }
+    reports = [
+        tickcheck.run(trades, run_config, backend=backend).model_dump(exclude={"backend"})
+        for backend in ("polars", "duckdb")
+    ]
+    assert reports[0] == reports[1]
+    assert reports[0]["results"][0]["status"] == "pass"
+
+
+def test_times_the_calendar_does_not_know_count_as_closed() -> None:
+    config = load_config({"kind": "trades", "sessions": "XTKS"}).sessions
+    assert config is not None
+    early, late = at("1990-03-05T01:00"), at("2150-03-05T01:00")
+    found = look_up(SessionTable.build(config, early, late), [early, GOOD[0], late])
+    assert found["open_ns"][0] is None  # Tokyo's calendar starts in 1997.
+    assert found["open_time_ns"][0] == 0
+    assert found["open_ns"][1] <= GOOD[0] < found["close_ns"][1]
+    assert found["close_ns"][2] < at("2100-01-01")
+    nothing = SessionTable.build(config, early, early + 1)
+    assert look_up(nothing, [early])["open_time_ns"].to_list() == [0]
 
 
 def test_no_sessions_at_all() -> None:

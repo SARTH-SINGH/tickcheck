@@ -2,6 +2,10 @@
 
 Sessions become a small table of open and close times, and both engines look times up in it.
 A session includes its open and excludes its close. A lunch break splits a day in two.
+
+Sessions are known from 1900 to 2100, or for as much of that as the exchange's calendar covers.
+At any other time the market counts as closed, so that one broken time in the data can be
+reported by a check and doesn't end the run.
 """
 
 from bisect import bisect_right
@@ -26,6 +30,9 @@ _DAY = NS_PER_UNIT["d"]
 _WEEKDAYS: Final[tuple[Weekday, ...]] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 # Enough that every time in the data has a session before it, even after the longest holidays.
 _BEFORE, _AFTER = timedelta(days=21), timedelta(days=35)
+# All of what 64 bits can hold would be 585 years, and the open time of a market that never
+# closes would no longer fit.
+_EARLIEST, _LATEST = date(1900, 1, 1), date(2100, 1, 1)
 
 
 @dataclass(frozen=True)
@@ -49,10 +56,11 @@ class SessionTable:
         """The sessions around data whose earliest and latest times are these."""
         start = _date(first_ns) - _BEFORE
         end = _date(last_ns) + _AFTER
+        known = max(start, _EARLIEST), min(end, _LATEST)
         if isinstance(config, CalendarSessions):
-            bounds = _from_calendar(config.calendar, start, end)
+            bounds = _from_calendar(config.calendar, *known)
         else:
-            bounds = _from_hours(config, start, end)
+            bounds = _from_hours(config, *known)
         return cls.of(bounds, _midnight(start), _midnight(end))
 
     @classmethod
@@ -95,7 +103,7 @@ class SessionTable:
         return f"""
             SELECT d.*, s.open_ns, s.close_ns,
                 CASE WHEN d.{ts} IS NOT NULL THEN coalesce(
-                    s.open_before_ns + least(d.{ts}, s.close_ns) - s.open_ns, 0
+                    s.open_before_ns + (least(d.{ts}, s.close_ns) - s.open_ns), 0
                 ) END AS open_time_ns
             FROM {source} AS d ASOF LEFT JOIN {SESSIONS_TABLE} AS s ON d.{ts} >= s.open_ns
         """
@@ -133,10 +141,25 @@ def _last_opened(opens: pl.Series, times: pl.Series) -> pl.Series:
 
 def _from_calendar(code: str, start: date, end: date) -> list[tuple[int, int]]:
     import exchange_calendars  # Slow to import, so only when a config asks for it.
-    from exchange_calendars.errors import CalendarError
+    from exchange_calendars.errors import CalendarError, NoSessionsError
 
     try:
-        calendar = exchange_calendars.get_calendar(code, start=str(start), end=str(end))
+        try:
+            calendar = exchange_calendars.get_calendar(code, start=str(start), end=str(end))
+        except NoSessionsError:
+            return []
+        except ValueError:  # Some calendars only know certain years.
+            whole_calendar = exchange_calendars.get_calendar(code)
+            first, last = whole_calendar.bound_min(), whole_calendar.bound_max()
+            narrowed = (
+                start if first is None else max(start, first.date()),
+                end if last is None else min(end, last.date()),
+            )
+            if narrowed[0] >= narrowed[1]:
+                return []
+            if narrowed == (start, end):
+                raise
+            return _from_calendar(code, *narrowed)
     except (CalendarError, ValueError) as error:
         raise ConfigError(f"sessions: calendar {code!r}: {error}") from error
     times = {

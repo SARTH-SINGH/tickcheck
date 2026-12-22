@@ -5,6 +5,7 @@ from collections.abc import Sequence
 from itertools import pairwise
 from pathlib import Path
 
+import duckdb
 import exchange_calendars
 import polars as pl
 import pytest
@@ -15,7 +16,13 @@ from tickcheck.checks.base import Context
 from tickcheck.model import COLUMNS, KINDS, Kind
 from tickcheck.synth import Label, Labels, base, generate
 from tickcheck.synth.__main__ import main
-from tickcheck.synth.clean import trading_hours
+from tickcheck.synth.clean import (
+    MAX_BAR_MOVE,
+    MAX_GAP_NS,
+    MAX_TRADE_MOVE,
+    MAX_TRADE_SPREADS,
+    trading_hours,
+)
 from tickcheck.synth.inject_common import Nonpositive
 
 SYNTH = Path(base.__file__).parent
@@ -79,6 +86,54 @@ def test_label_names_exist_and_fit_in_a_report(kind: Kind) -> None:
     assert set(labels.checks) <= NAMES
     for name, found in labels.checks.items():
         assert 0 < len(found) <= 20, f"{name}: a report shows 20 violations"
+
+
+@pytest.mark.parametrize("rows", [60_000, 300_000])
+@pytest.mark.parametrize("seed", [1, 2, 3, 4, 5])
+def test_clean_data_stays_within_its_stated_limits(seed: int, rows: int) -> None:
+    """Default limits of checks are chosen with these numbers. Seed 3 has a spread of 0."""
+    trades, _ = generate("trades", rows, seed)
+    bars, _ = generate("bars", rows, seed)
+    with duckdb.connect() as con:
+        con.register("trades", trades.with_row_index("row"))
+        con.register("bars", bars.with_row_index("row"))
+        moved, spread = con.execute("""
+            WITH near AS (
+                SELECT price, median(price) OVER past AS middle, mad(price) OVER past AS spread,
+                    count(*) OVER past AS seen
+                FROM trades WINDOW past AS (
+                    PARTITION BY symbol ORDER BY row ROWS BETWEEN 50 PRECEDING AND 1 PRECEDING
+                )
+            )
+            SELECT max(abs(price - middle) / middle),
+                max(abs(price - middle) / (1.4826 * spread)) FILTER (spread > 0)
+            FROM near WHERE seen >= 20
+        """).fetchall()[0]
+        assert 0 < spread <= MAX_TRADE_SPREADS
+        assert 0 < moved <= MAX_TRADE_MOVE
+        jump = con.execute("""
+            SELECT max(abs(move)) FROM (
+                SELECT ln(close / lag(close) OVER (PARTITION BY symbol ORDER BY row)) AS move
+                FROM bars
+            )
+        """).fetchall()[0][0]
+        assert 0 < jump <= MAX_BAR_MOVE
+
+
+@pytest.mark.parametrize("kind", ["trades", "quotes", "book_l2"])
+@pytest.mark.parametrize("seed", [1, 2, 3])
+def test_gaps_in_open_time_stay_within_the_stated_limit(kind: Kind, seed: int) -> None:
+    data, _ = generate(kind, 300_000, seed)
+    hours = pl.DataFrame(trading_hours(), schema=["opened", "closed"], orient="row")
+    length = pl.col("closed") - pl.col("opened")
+    hours = hours.with_columns(before=length.cum_sum() - length)
+    times = data.select("symbol", at=pl.col("ts").to_physical()).join_asof(
+        hours, left_on="at", right_on="opened", coalesce=False
+    )
+    assert (times["at"] < times["closed"]).all()
+    open_time = pl.col("before") + pl.col("at") - pl.col("opened")
+    longest = times.select(open_time.diff().over("symbol").max()).item()
+    assert 2 * 10**9 < longest <= MAX_GAP_NS
 
 
 @pytest.mark.parametrize("kind", KINDS)

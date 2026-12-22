@@ -196,7 +196,7 @@ def _from_csv(paths: list[str], config: Config) -> _Input:
     parts = []
     for path in paths:
         with _reading(path):
-            raw = pl.read_csv(path, infer_schema=False)
+            raw = _without_empty_end(pl.read_csv(path, infer_schema=False))
         names = _find(raw.schema, config, path)
         columns = {name: raw[column].str.strip_chars() for name, column in names.items()}
         for name, dtype in COLUMNS[config.kind].items():
@@ -210,6 +210,12 @@ def _from_csv(paths: list[str], config: Config) -> _Input:
     frame = pl.concat([part.select(parts[0].columns) for part in parts])
     names = {name: name for name in frame.columns}
     return _Input(frame.lazy(), _check_types(frame.schema, names, config, paths[0]), names)
+
+
+def _without_empty_end(cells: pl.DataFrame) -> pl.DataFrame:
+    """Leave out empty lines at the end. Others stay, so that row numbers match the file."""
+    filled = cells.select(pl.any_horizontal(pl.all().is_not_null()).arg_true().max()).item()
+    return cells.head(0 if filled is None else filled + 1)
 
 
 @contextmanager
