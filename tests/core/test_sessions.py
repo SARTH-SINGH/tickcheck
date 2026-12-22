@@ -176,6 +176,23 @@ def test_bad_times_do_not_disturb_the_others(sessions: Any, bad: list[int]) -> N
     assert reports[0]["results"][0]["status"] == "pass"
 
 
+@pytest.mark.parametrize("times", [[], [None, None]], ids=["empty", "no times"])
+@pytest.mark.parametrize("backend", ["polars", "duckdb"])
+@pytest.mark.parametrize("sessions", ["XTKS", "XHKG", "XNYS", ALWAYS], ids=str)
+def test_data_without_any_time(sessions: Any, backend: Any, times: list[None]) -> None:
+    schema = {"ts": pl.Int64, "symbol": pl.String, "price": pl.Float64, "size": pl.Float64}
+    n = len(times)
+    columns = {"ts": times, "symbol": ["A"] * n, "price": [None] * n, "size": [None] * n}
+    config = {
+        "kind": "trades",
+        "ts_unit": "ns",
+        "sessions": sessions,
+        "checks": {"nonpositive_values": None},
+    }
+    report = tickcheck.run(pl.DataFrame(columns, schema=schema), config, backend=backend)
+    assert [result.status for result in report.results] == ["skipped"]
+
+
 def test_times_the_calendar_does_not_know_count_as_closed() -> None:
     config = load_config({"kind": "trades", "sessions": "XTKS"}).sessions
     assert config is not None

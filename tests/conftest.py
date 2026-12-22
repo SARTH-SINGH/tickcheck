@@ -70,7 +70,8 @@ def _ticks(kind: Kind, seed: int, rows: int) -> pl.DataFrame:
     for at in range(rows):
         roll = rng.random()
         if at == rows // 2:
-            ts = FRIDAY_OPEN + 3 * 86_400 * SECOND  # Monday, before the open in summer time
+            # Monday, five minutes before the open, which is an hour earlier in UTC by then
+            ts = FRIDAY_OPEN + (3 * 86_400 - 3_900) * SECOND
         ts += rng.choice([0, 1, 10**6, SECOND, 5 * SECOND]) + (roll < 0.01) * 900 * SECOND
         symbol = rng.choice(["AAA", "BBB"])
         price[symbol] = round(price[symbol] * (1 + rng.gauss(0, 0.0003)), 4)
@@ -95,8 +96,10 @@ def _ticks(kind: Kind, seed: int, rows: int) -> pl.DataFrame:
                 shift = rng.choices([step, 0, -step], [90, 5, 5])[0] * 0.01
                 level = {"side": side, "price": mid + shift, "size": rng.choice([*size, 0.0])}
                 out.append({**row, **level})
-            continue
-        out.append(row)
+            if bad[3] != "ok":
+                out[-1]["price"] = bad[3]
+        if kind != "book_l2":
+            out.append(row)
         if 0.04 < roll < 0.06:
             out.append(dict(out[rng.randrange(len(out))]))  # An exact copy of an earlier row
     out.append({**out[0], "symbol": "ONE"})
@@ -149,6 +152,8 @@ def _messy() -> dict[tuple[Kind, str], pl.DataFrame]:
         full = next(frame for (k, _), frame in frames.items() if k == kind)
         # Whole seconds since 1970 in a column of nanoseconds
         frames[kind, "wrong unit"] = full.with_columns(pl.col("ts") // SECOND)
+        # Every time cut to whole seconds, as if the rest got lost
+        frames[kind, "whole seconds"] = full.with_columns(pl.col("ts") // SECOND * SECOND)
         frames[kind, "backwards"] = full.reverse()
         frames[kind, "one row"] = full.head(1)
         frames[kind, "empty"] = full.clear()
