@@ -1,0 +1,99 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "tickcheck"
+dynamic = ["version"]
+description = "Data-quality checks for market data: ticks, quotes, order books and bars, on Polars and DuckDB."
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Moksh Siruvani" }]
+keywords = ["data-quality", "market-data", "polars", "duckdb", "trading"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+    "Topic :: Office/Business :: Financial",
+    "Topic :: Software Development :: Testing",
+    "Typing :: Typed",
+]
+dependencies = [
+    "polars>=2,<3",
+]
+
+[project.optional-dependencies]
+# DuckDB reads and returns Polars data through Arrow, so it needs both.
+duckdb = [
+    "duckdb>=2,<3",
+    "pyarrow>=18",
+]
+docs = [
+    "mkdocs-material>=9.7",
+    "mkdocs>=1.6,<2",
+]
+
+[project.urls]
+Repository = "https://github.com/broiisapro/tickcheck"
+Issues = "https://github.com/broiisapro/tickcheck/issues"
+
+[dependency-groups]
+dev = [
+    "hypothesis>=6.150",
+    "mypy>=2,<3",
+    "pytest>=9,<10",
+    "ruff>=0.17,<0.18",
+]
+
+[tool.hatch.version]
+path = "tickcheck/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["tickcheck"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["tickcheck", "tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = [
+    "A",   # shadowed builtins
+    "ARG", # unused arguments
+    "B",   # likely bugs
+    "C4",  # comprehensions
+    "E",
+    "F",
+    "I",   # import order
+    "N",   # naming
+    "PT",  # pytest style
+    "RUF",
+    "S",   # security
+    "SIM", # simpler forms
+    "UP",  # current syntax
+    "W",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603"]
+
+[tool.mypy]
+strict = true
+python_version = "3.11"
+warn_unreachable = true
+enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["-ra", "--strict-config", "--strict-markers"]
+xfail_strict = true
+filterwarnings = ["error"]
