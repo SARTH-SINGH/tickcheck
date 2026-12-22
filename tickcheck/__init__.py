@@ -2,4 +2,19 @@
 
 __version__ = "0.1.0"
 
-__all__ = ["__version__"]
+from tickcheck.config import Config, load_config
+from tickcheck.model import CheckResult, ConfigError, DataError, Report, Sample, TickcheckError
+from tickcheck.runner import run
+
+__all__ = [
+    "CheckResult",
+    "Config",
+    "ConfigError",
+    "DataError",
+    "Report",
+    "Sample",
+    "TickcheckError",
+    "__version__",
+    "load_config",
+    "run",
+]
