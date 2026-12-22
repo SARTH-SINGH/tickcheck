@@ -32,6 +32,9 @@ A `book_l2` input holds full snapshots: the rows with the same symbol and time a
 The order of the rows is taken as the order in which the data arrived. A missing value, NaN or
 infinity is never counted as an error. A row that a check can't judge is counted as skipped.
 
+Empty lines at the end of a CSV file are ignored. Anywhere else, an empty line is a row without
+values, so that row numbers match the file.
+
 ### Column names
 
 `columns` maps tickcheck's name, on the left, to the name in your data:
@@ -106,6 +109,9 @@ sessions:
   days: [mon, tue, wed, thu, fri]
   holidays: [2026-01-01]
 ```
+
+Sessions are known from 1900 to 2100, or for as much of that as the exchange's calendar covers. At
+any other time the market counts as closed.
 
 ## Engines
 
