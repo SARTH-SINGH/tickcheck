@@ -34,6 +34,7 @@ suite holds it to that.
 | `tickcheck/runner.py` | Runs the checks and turns their violations into results |
 | `tickcheck/report.py` | The report, and its JSON and text forms |
 | `tickcheck/html.py` | The report as one HTML page, from `tickcheck/templates/` |
+| `tickcheck/profile.py` | Suggests a config, with limits measured from the data |
 | `tickcheck/cli.py` | The command line |
 | `tickcheck/pytest_plugin.py` | The assertion for tests |
 | `tickcheck/synth/` | Clean data, injected errors, and labels that say where the errors are |
