@@ -1,9 +1,12 @@
 """The config: what the data is, and which checks to run on it."""
 
+import re
 import tomllib
 from collections.abc import Hashable, Mapping
+from datetime import date
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
@@ -20,6 +23,54 @@ class CheckConfig(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)
 
 
+Weekday = Literal["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+
+
+class CalendarSessions(BaseModel):
+    """The sessions of an exchange, by its `exchange_calendars` code, such as XNYS."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    calendar: str
+
+
+class CustomSessions(BaseModel):
+    """Sessions written out by hand, in local time."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    timezone: str
+    hours: tuple[str, ...] = Field(min_length=1)
+    """Such as `09:30-16:00`. More than one makes a break. An end at or before the start is on
+    the next day."""
+    days: tuple[Weekday, ...] = Field(default=("mon", "tue", "wed", "thu", "fri"), min_length=1)
+    """The days on which a session opens."""
+    holidays: tuple[date, ...] = ()
+    """Days on which none opens."""
+
+    @field_validator("timezone")
+    @classmethod
+    def _known_zone(cls, value: str) -> str:
+        try:
+            ZoneInfo(value)
+        except (ZoneInfoNotFoundError, ValueError, OSError):
+            raise ValueError(f"{value!r} is not a time zone such as America/New_York") from None
+        return value
+
+    @field_validator("hours", mode="before")
+    @classmethod
+    def _one_or_more(cls, value: object) -> object:
+        return (value,) if isinstance(value, str) else value
+
+    @field_validator("hours")
+    @classmethod
+    def _readable(cls, value: tuple[str, ...]) -> tuple[str, ...]:
+        for item in value:
+            if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d-([01]\d|2[0-3]):[0-5]\d", item):
+                raise ValueError(f"{item!r} is not written like 09:30-16:00")
+        return value
+
+
 class Config(BaseModel):
     """A whole config file."""
 
@@ -30,7 +81,22 @@ class Config(BaseModel):
     """Tickcheck's column name to the name in the data, where they differ."""
     ts_unit: TimeUnit | None = None
     """The unit of whole-number times. Timestamp columns know their own and ignore this."""
+    sessions: CalendarSessions | CustomSessions | None = None
+    """When the market is open. A plain code means that exchange's calendar."""
     checks: dict[str, CheckConfig] = Field(default_factory=dict)
+
+    @field_validator("sessions", mode="wrap")
+    @classmethod
+    def _which_sessions(cls, value: object, _: object) -> object:
+        # Choosing here, so that a mistake is reported once and not for both forms.
+        if isinstance(value, str):
+            return CalendarSessions(calendar=value)
+        if isinstance(value, Mapping):
+            form = CalendarSessions if "calendar" in value else CustomSessions
+            return form.model_validate(value)
+        if value is None or isinstance(value, CalendarSessions | CustomSessions):
+            return value
+        raise ValueError("expected a calendar code, or timezone and hours")
 
     @field_validator("checks", mode="before")
     @classmethod

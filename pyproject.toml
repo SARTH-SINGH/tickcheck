@@ -26,6 +26,7 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
+    "exchange-calendars>=4.13.4,<5",
     "polars>=2,<3",
     "pydantic>=2.7,<3",
     "pyyaml>=6.0.1",
@@ -90,7 +91,9 @@ select = [
 ignore = ["S608"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S603"]
+"tests/**" = ["S101", "S311", "S603"]
+# Checks share one signature, so some ignore an argument. Their `fields` are never changed.
+"tickcheck/checks/**" = ["ARG002", "RUF012"]
 
 [tool.mypy]
 strict = true
@@ -98,6 +101,10 @@ python_version = "3.11"
 plugins = ["pydantic.mypy"]
 warn_unreachable = true
 enable_error_code = ["ignore-without-code", "redundant-expr", "truthy-bool"]
+
+[[tool.mypy.overrides]]
+module = ["exchange_calendars.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
