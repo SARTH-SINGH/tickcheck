@@ -20,6 +20,17 @@ MINUTE: Final = 60 * SECOND
 TICK: Final = 100
 """Prices are whole cents."""
 
+# What clean data never goes beyond, so that a check with higher limits stays silent on it.
+# Tests hold the data to these.
+MAX_GAP_NS: Final = 3 * SECOND
+"""Open market time between two events of a symbol."""
+MAX_TRADE_SPREADS: Final = 10
+"""A trade's distance from the median of the 50 before it, in units of 1.4826 x their MAD."""
+MAX_TRADE_MOVE: Final = 0.002
+"""The same distance as a share of the median. The only limit where the MAD is 0, as it can be."""
+MAX_BAR_MOVE: Final = 0.003
+"""The logarithm of a bar's close divided by the close before it."""
+
 Ints: TypeAlias = npt.NDArray[np.int64]
 Columns: TypeAlias = dict[str, Any]
 
