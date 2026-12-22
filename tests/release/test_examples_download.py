@@ -1,11 +1,17 @@
 """The examples download from the network. These tests stand in for it with a local server."""
 
 import time
+from collections.abc import Iterator
 from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 import pytest
-from local_server import Answer, Server, answer, chunked, load
+from local_server import Answer, Server, answer, chunked, load, serving
+
+
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[Server]:
+    yield from serving(monkeypatch)
 
 
 def refused(server: Server, tmp_path: Path, respond: Answer, reason: str, **limits: object) -> None:

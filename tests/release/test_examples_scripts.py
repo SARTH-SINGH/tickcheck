@@ -2,10 +2,11 @@
 
 import gzip
 import json
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
-from local_server import EXAMPLES, Server, answer, load
+from local_server import EXAMPLES, Server, answer, load, serving
 
 import tickcheck
 
@@ -21,6 +22,11 @@ TARDIS_ARGS = ["--exchange", "coinbase", "--symbol", "BTC-USD", "--date", "2026-
 # 2026-12-01T00:00:00Z and the minute after it, newest first as the service sends them.
 CANDLES = [[1796083260, 90, 120, 100, 110, 2.5], [1796083200, 95, 105, 100, 100, 1.5]]
 CANDLE_ARGS = ["--product", "BTC-USD", "--end", "2026-12-02", "--days", "1"]
+
+
+@pytest.fixture
+def server(monkeypatch: pytest.MonkeyPatch) -> Iterator[Server]:
+    yield from serving(monkeypatch)
 
 
 @pytest.fixture
