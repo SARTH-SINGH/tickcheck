@@ -3,3 +3,5 @@
 kind: bars
 checks:
   nonpositive_values:
+  ohlc_consistency:
+  price_jump:
