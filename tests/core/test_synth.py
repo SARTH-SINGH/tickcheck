@@ -16,6 +16,7 @@ from tickcheck.model import COLUMNS, KINDS, Kind
 from tickcheck.synth import Label, Labels, base, generate
 from tickcheck.synth.__main__ import main
 from tickcheck.synth.clean import trading_hours
+from tickcheck.synth.inject_common import Nonpositive
 
 SYNTH = Path(base.__file__).parent
 ROWS = 60_000
@@ -160,9 +161,12 @@ class Wild(base.Injector):
         return base.remove(data, gone), marks
 
 
+FIXED: tuple[base.Injector, ...] = (Nonpositive(), Wild())
+"""Not every injector there is: the tests below count rows and places, and new ones may come."""
+
+
 def test_rows_that_injectors_add_and_drop(monkeypatch: pytest.MonkeyPatch) -> None:
-    both = (*base.injectors(), Wild())
-    monkeypatch.setattr(base, "injectors", lambda: both)
+    monkeypatch.setattr(base, "injectors", lambda: FIXED)
     data, labels = generate("trades", ROWS, inject="all", places=4)
     assert data.height == labels.rows == ROWS + 4 - 4 * 298
     assert labels.checks["absent"] == (Label(row=None, symbol="SYM00", ts_ns=5),)
@@ -178,19 +182,17 @@ def test_rows_that_injectors_add_and_drop(monkeypatch: pytest.MonkeyPatch) -> No
         assert min(found["price"], found["size"]) <= 0
 
 
-def test_places_keep_their_distance(monkeypatch: pytest.MonkeyPatch) -> None:
-    both = (*base.injectors(), Wild())
-    monkeypatch.setattr(base, "injectors", lambda: both)
+def test_places_keep_their_distance() -> None:
     data, _ = generate("trades", ROWS)
     data = data.with_columns(uid=pl.int_range(pl.len(), dtype=pl.Int64))
     rng = base.np.random.default_rng(0)
     # Nearly as many as fit, so that nothing is far apart by luck.
-    reserved = base._reserve(data, "trades", both, 50, rng)
+    reserved = base._reserve(data, "trades", FIXED, 50, rng)
     order = data.with_columns(
         at=pl.int_range(pl.len()).over("symbol"), last=pl.len().over("symbol")
     )
     spans = []
-    for injector in both:
+    for injector in FIXED:
         assert len(set(reserved[injector.name])) == 50
         for row in base.rows_at(order, reserved[injector.name]).iter_rows(named=True):
             assert row["at"] >= 200

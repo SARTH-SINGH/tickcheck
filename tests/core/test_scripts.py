@@ -33,7 +33,7 @@ score, compare = load("score"), load("compare_reports")
 
 @pytest.fixture
 def files(tmp_path: Path) -> dict[str, Path]:
-    data, labels = generate("trades", 60_000, seed=3, inject="all")
+    data, labels = generate("trades", 60_000, seed=3, inject=["nonpositive_values"])
     paths = {"labels": tmp_path / "labels.json"}
     paths["labels"].write_text(labels.model_dump_json())
     config = {"kind": "trades", "checks": {"nonpositive_values": None}}
