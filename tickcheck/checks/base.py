@@ -61,6 +61,8 @@ class Check(ABC, Generic[P]):
     The runner passes a check only the rows it can judge: those with a value in every column of
     `needs`, and in at least one of `needs_any`. The others count as skipped. So the "previous
     row" is the previous one that could be judged, in the order of `row`.
+
+    The docstring of a check is its definition for users: `tickcheck explain` prints it.
     """
 
     name: ClassVar[str]

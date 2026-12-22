@@ -31,6 +31,12 @@ class NonpositiveParams(CheckParams):
 
 
 class NonpositiveValues(Check[NonpositiveParams]):
+    """A row is a violation when a price or size is zero or negative.
+
+    In an order book a size of 0 is fine, because it means that the level is empty. The volume of a
+    bar is only looked at when `columns` names it. A missing value is never a violation.
+    """
+
     name = "nonpositive_values"
     kinds = frozenset(KINDS)
     fields = {"column": pl.String(), "value": pl.Float64()}
