@@ -6,6 +6,7 @@ build-backend = "hatchling.build"
 name = "tickcheck"
 dynamic = ["version"]
 description = "Data-quality checks for market data: ticks, quotes, order books and bars, on Polars and DuckDB."
+readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 license-files = ["LICENSE"]
