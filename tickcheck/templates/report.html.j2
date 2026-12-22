@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ "OK" if report.summary.ok else "Not OK" }}: {{ report.kind }} data quality</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --page: #ffffff; --text: #1c2024; --quiet: #5b6570; --line: #d9dee3; --band: #f4f6f8;
+  --fail: #b42318; --warn: #8a5300; --pass: #1a7046; --skipped: #5b6570;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #14171a; --text: #e6e9ec; --quiet: #a0aab4; --line: #343b42; --band: #1e2327;
+    --fail: #ff8a7a; --warn: #f0b45a; --pass: #6fcf9a; --skipped: #a0aab4;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0 auto; max-width: 62rem; padding: 2rem 1.25rem 4rem;
+  background: var(--page); color: var(--text);
+  font: 1rem/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+h1 { font-size: 1.75rem; line-height: 1.2; margin: 0 0 .25rem; }
+h2 { font-size: 1.25rem; line-height: 1.3; margin: 2.5rem 0 .5rem; }
+h3 { font-size: 1.05rem; line-height: 1.3; margin: 1.75rem 0 .25rem; }
+p { margin: 0 0 .5rem; }
+.quiet { color: var(--quiet); }
+.fail, .error { color: var(--fail); }
+.warn { color: var(--warn); }
+.pass { color: var(--pass); }
+.skipped { color: var(--skipped); }
+.status { font-weight: 650; white-space: nowrap; }
+h3, td, p { overflow-wrap: anywhere; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { border-bottom: 1px solid var(--line); padding: .4rem .75rem .4rem 0; text-align: left;
+  vertical-align: top; }
+th { color: var(--quiet); font-size: .875rem; font-weight: 500; }
+.number { text-align: right; }
+.time { white-space: nowrap; }
+a { color: inherit; }
+footer { margin-top: 2rem; }
+code { background: var(--band); border-radius: 3px; padding: .1em .3em;
+  font: .9em ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+@media (max-width: 40rem) {
+  thead { display: none; }
+  table, tbody, tr, td { display: block; }
+  tr { border-bottom: 1px solid var(--line); padding: .5rem 0; }
+  td { border: 0; padding: .1rem 0; }
+  td.number { display: inline-block; margin-right: 1rem; text-align: left; }
+  td[data-name]::before { content: attr(data-name) " "; color: var(--quiet); }
+}
+@media print {
+  :root {
+    color-scheme: light;
+    --page: #fff; --text: #000; --quiet: #444; --line: #bbb; --band: #fff;
+    --fail: #b42318; --warn: #8a5300; --pass: #1a7046; --skipped: #444;
+  }
+  body { max-width: none; padding: 0; font-size: 10pt; }
+  tr { break-inside: avoid; }
+  h2, h3 { break-after: avoid; }
+}
+</style>
+</head>
+<body>
+{% macro status(result) %}
+<span class="status {{ "warn" if result.is_warning else result.status }}">{{ result.status }}{% if result.is_warning %} ({{ result.severity }}){% endif %}</span>
+{%- endmacro %}
+<header>
+<h1 class="{{ "pass" if report.summary.ok else "fail" }}">{{ "OK" if report.summary.ok else "Not OK" }}</h1>
+<p>{{ report.summary.outcome }}</p>
+<p class="quiet">{{ report.about }}</p>
+</header>
+<main>
+<h2>Checks</h2>
+<table>
+<thead><tr><th>Check</th><th>Result</th><th class="number">Violations</th><th class="number">Rows checked</th><th class="number">Rows skipped</th></tr></thead>
+<tbody>
+{% for result in report.results %}
+<tr>
+<td>{% if result.status in ("fail", "error") %}<a href="#check-{{ loop.index }}">{{ result.check }}</a>{% else %}{{ result.check }}{% endif %}</td>
+<td>{{ status(result) }}</td>
+<td class="number" data-name="Violations">{{ "{:,}".format(result.violations) }}</td>
+<td class="number" data-name="Rows checked">{{ "{:,}".format(result.rows_checked) }}</td>
+<td class="number" data-name="Rows skipped">{{ "{:,}".format(result.rows_skipped) }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% if report.summary.failed or report.summary.errors %}
+<h2>What was found</h2>
+{% for result in report.results if result.status in ("fail", "error") %}
+{% set at = report.results.index(result) + 1 %}
+<section>
+<h3 id="check-{{ at }}">{{ result.check }}</h3>
+<p>{{ status(result) }}: {{ result.outcome }}</p>
+{% if result.samples %}
+<table>
+<thead><tr><th>Row</th><th>Symbol</th><th>Time (UTC)</th><th>Finding</th></tr></thead>
+<tbody>
+{% for sample in result.samples %}
+{% set row, symbol, time = sample.place %}
+<tr>
+<td data-name="Row">{{ "none" if sample.row is none else sample.row }}</td>
+<td data-name="Symbol">{{ symbol }}</td>
+<td class="time" data-name="Time">{{ time }}</td>
+<td>{{ sample.message }}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+{% if result.violations > result.samples | length %}
+<p class="quiet">The first {{ result.samples | length }} of {{ "{:,}".format(result.violations) }}.</p>
+{% endif %}
+{% endif %}
+</section>
+{% endfor %}
+{% endif %}
+<h2>Settings</h2>
+<table>
+<thead><tr><th>Check</th><th>Severity</th><th>Parameters</th></tr></thead>
+<tbody>
+{% for result in report.results %}
+<tr>
+<td>{{ result.check }}</td>
+<td data-name="Severity">{{ result.severity }}</td>
+<td>{% for name, value in result.params.items() %}<code>{{ name }}: {{ value | setting }}</code> {% else %}<span class="quiet">none</span>{% endfor %}</td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</main>
+<footer>
+<p class="quiet">Made with tickcheck {{ report.tickcheck_version }} on {{ report.backend }}. Rows count from 0.</p>
+</footer>
+</body>
+</html>

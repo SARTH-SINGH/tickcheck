@@ -32,7 +32,10 @@ suite holds it to that.
 | `tickcheck/params.py` | Parameter types that checks share, such as lengths of time |
 | `tickcheck/checks/` | One module for each check, with both engines side by side |
 | `tickcheck/runner.py` | Runs the checks and turns their violations into results |
-| `tickcheck/report.py` | The report and its JSON form |
+| `tickcheck/report.py` | The report, and its JSON and text forms |
+| `tickcheck/html.py` | The report as one HTML page, from `tickcheck/templates/` |
+| `tickcheck/cli.py` | The command line |
+| `tickcheck/pytest_plugin.py` | The assertion for tests |
 | `tickcheck/synth/` | Clean data, injected errors, and labels that say where the errors are |
 
 ## The normalized table
