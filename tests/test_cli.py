@@ -113,6 +113,18 @@ def test_explain_shows_defaults_the_way_a_config_has_them() -> None:
     assert "\n  columns: null\n" in call("explain", "nonpositive_values").stdout
 
 
+def test_explain_without_a_name_lists_every_check() -> None:
+    result = call("explain")
+    assert (result.exit_code, result.stderr) == (0, "")
+    lines = result.stdout.splitlines()
+    checks = registry()
+    assert len(lines) == len(checks)
+    for line, check in zip(lines, checks.values(), strict=True):
+        name, kinds = line.split(None, 1)
+        assert name == check.name
+        assert kinds == ", ".join(sorted(check.kinds))
+
+
 def test_explain_an_unknown_check() -> None:
     result = call("explain", "nonpositive_vals")
     assert (result.exit_code, result.stdout) == (2, "")

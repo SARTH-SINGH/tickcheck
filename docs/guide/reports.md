@@ -97,6 +97,12 @@ or `info` never fails the test.
 $ tickcheck explain nonpositive_values
 ```
 
+Run it without a name to list every check and the kinds of data it works on:
+
+```console
+$ tickcheck explain
+```
+
 ## A first config for your data
 
 `profile` measures your data and prints a config that `tickcheck run` accepts:

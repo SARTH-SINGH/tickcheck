@@ -15,7 +15,7 @@ from typing import Annotated
 import typer
 
 from tickcheck import __version__
-from tickcheck.checks import get_check
+from tickcheck.checks import get_check, registry
 from tickcheck.config import load_config
 from tickcheck.model import Backend, Kind, TickcheckError
 from tickcheck.profile import suggest
@@ -121,8 +121,19 @@ def profile_command(
 
 
 @app.command()
-def explain(check: Annotated[str, typer.Argument(help="The name of a check.")]) -> None:
+def explain(
+    check: Annotated[
+        str | None,
+        typer.Argument(help="The name of a check. Leave it out to list every check."),
+    ] = None,
+) -> None:
     """Show what a check looks for, and its settings with their defaults."""
+    if check is None:
+        checks = registry()
+        width = max((len(name) for name in checks), default=0)
+        for item in checks.values():
+            typer.echo(f"{item.name:<{width}}  {', '.join(sorted(item.kinds))}")
+        return
     with _exit_2_on_mistakes():
         found = get_check(check)
     lines = [found.name, f"Works on: {', '.join(sorted(found.kinds))}", ""]
