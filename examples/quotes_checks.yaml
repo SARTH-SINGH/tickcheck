@@ -1,5 +1,16 @@
-# The checks to run on quotes. Each one is on the list at
+# Every check for quotes, with its defaults. What each one looks for:
 # https://broiisapro.github.io/tickcheck/checks/
+#
+# The hours are those of US stocks. Name your exchange's calendar here, or 24/7 for a market that
+# never closes.
 kind: quotes
+sessions: XNYS
 checks:
   nonpositive_values:
+  timestamp_resolution:
+  monotonic_timestamps:
+  duplicate_rows:
+  sequence_gaps:
+  crossed_book:
+  locked_book:
+  stale_quotes:

@@ -1,11 +1,12 @@
 # tickcheck
 
-tickcheck finds errors in market data: trades, quotes, order books and bars. Each check has a
-precise, written definition and gives the same result on [Polars](https://pola.rs) and on
-[DuckDB](https://duckdb.org). It reports the rows that break a check and never changes your data.
+tickcheck catches the ways market data goes wrong: sequence gaps, crossed books, stale quotes,
+outlier prints, trades outside the session and broken OHLC bars, each with a precise, documented
+definition. Every check runs identically on [Polars](https://pola.rs) and
+[DuckDB](https://duckdb.org), is tested against injected errors with known ground truth, and reports
+results as text, JSON, HTML or a failing pytest assertion. It never changes your data.
 
-**Early development:** tickcheck is not on PyPI yet, and checks are still being added. The
-[list of checks](https://broiisapro.github.io/tickcheck/checks/) shows the ones that work today.
+**Early development:** tickcheck is not on PyPI yet, and its interface can still change.
 
 ## Install
 
@@ -43,11 +44,50 @@ It prints the row that is wrong, counting from 0:
 
 `tickcheck.run` also takes the path of a Parquet or CSV file, and a config written in YAML or TOML.
 
+The same from the command line, with the config in a file:
+
+```bash
+tickcheck run --config checks.yaml trades.parquet --html report.html
+```
+
+It exits with 0 when the data is fine, 1 when it isn't, and 2 when the config or the data can't be used.
+
+## Checks
+
+| Check | A violation is | Data |
+|---|---|---|
+| `nonpositive_values` | a price or size of zero or less | all |
+| `timestamp_resolution` | a time that can't be right, such as one in the wrong unit | all |
+| `monotonic_timestamps` | a time before the previous one of its symbol | all |
+| `duplicate_rows` | a row that repeats an earlier one | all |
+| `sequence_gaps` | a jump in the sequence numbers | book_l2, quotes, trades |
+| `crossed_book` | a best bid above the best ask | book_l2, quotes |
+| `locked_book` | a best bid equal to the best ask | book_l2, quotes |
+| `stale_quotes` | too long without a quote while the market is open | quotes |
+| `outlier_prints` | a price far from those just before it | trades |
+| `out_of_session` | a trade while the market is closed | trades |
+| `ohlc_consistency` | a bar whose own numbers contradict each other | bars |
+| `missing_bars` | a bar that should be there and isn't | bars |
+| `price_jump` | a large move from one close to the next, such as an unadjusted split | bars |
+
+The exact definitions, with every parameter and default, are in the
+[documentation](https://broiisapro.github.io/tickcheck/checks/).
+
+## Try it on real data
+
+From a clone, these download public data without a key, check it and write an HTML report:
+
+```bash
+uv run python examples/tardis_sample.py       # a free day of trades from tardis.dev
+uv run python examples/coinbase_candles.py    # three days of candles from Coinbase
+```
+
 ## Documentation
 
 - [Install and quick start](https://broiisapro.github.io/tickcheck/)
 - [Checks](https://broiisapro.github.io/tickcheck/checks/), each with its definition and limits
 - [Configuration](https://broiisapro.github.io/tickcheck/guide/configuration/)
+- [Command line, reports and tests](https://broiisapro.github.io/tickcheck/guide/reports/)
 - [Architecture](https://broiisapro.github.io/tickcheck/architecture/)
 
 ## Limits
@@ -55,6 +95,7 @@ It prints the row that is wrong, counting from 0:
 - A run looks at a whole file or table at once. It doesn't follow a live feed.
 - An order book has to be given as full snapshots, not as single updates.
 - A check finds what its definition says. Data that passes can still be wrong.
+- The defaults are a starting point. Try them on your own data before you act on what they find.
 
 ## Development
 

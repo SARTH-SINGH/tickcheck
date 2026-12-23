@@ -16,6 +16,24 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - Add scripts that score a report and compare two
 - Give the report its own module and a fixed JSON form
 - Leave room for five injectors that trip the same check
+- Show a report as text and as one HTML page
+- Add assert_tickcheck for pytest
+- Add the tickcheck command with run and explain
+- Find trades while the exchange is closed
+- Find holes in series of bars
+- Find bars whose own numbers contradict each other
+- Find price jumps between bars and name the split that fits
+- Suggest a config from the data with tickcheck profile
+- Find rows that step back in time and rows that repeat
+- Find gaps in sequence numbers
+- Find crossed and locked books
+- Add a downloader for the examples that keeps only whole files
+- Add examples that check real trades, quotes and candles
+- Check candle consistency and price jumps in the bar example
+- Find stretches of open market without a quote
+- Find times in the wrong unit or with lost precision
+- Find trades far away from the ones before them
+- Run every check in the example configs
 
 ### Fixed
 
@@ -31,3 +49,8 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - Bring the changelog up to date
 - Say how empty CSV lines and dates far from today are treated
 - Add a README with install steps and an example
+- Put the definitions of the bar checks where the command line shows them
+- Say that CSV lines of only commas at the end are ignored too
+- Add a page on the command line, reports and tests
+- Say more exactly what a gap and a coarse time are
+- List the checks in the README and show the command line

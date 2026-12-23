@@ -1,5 +1,15 @@
-# The checks to run on trades. Each one is on the list at
+# Every check for trades, with its defaults. What each one looks for:
 # https://broiisapro.github.io/tickcheck/checks/
+#
+# The hours are those of US stocks. Name your exchange's calendar here, or 24/7 for a market that
+# never closes (then take out_of_session out).
 kind: trades
+sessions: XNYS
 checks:
   nonpositive_values:
+  timestamp_resolution:
+  monotonic_timestamps:
+  duplicate_rows:
+  sequence_gaps:
+  out_of_session:
+  outlier_prints:

@@ -64,7 +64,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     stem = f"{args.exchange}-{args.kind}-{args.date}-{args.symbol}"
     out = args.out or cache_folder() / "reports" / f"{stem}.html"
     config: dict[str, Any] = yaml.safe_load((HERE / f"{args.kind}_checks.yaml").read_text())
-    config |= {"columns": COLUMNS[args.kind], "ts_unit": "us"}
+    config |= {"columns": COLUMNS[args.kind], "ts_unit": "us", "sessions": "24/7"}
+    # Crypto never closes, so no trade can be outside a session.
+    config["checks"].pop("out_of_session", None)
     try:
         data = download(f"{BASE}/{what}", cache_folder() / "tardis" / what)
         write(tickcheck.run(data, config, backend=args.backend), out)

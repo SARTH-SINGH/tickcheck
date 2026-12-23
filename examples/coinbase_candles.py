@@ -123,7 +123,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     stem = f"coinbase-{args.product}-{args.granularity}-{first_day}-{args.end}"
     out = args.out or cache_folder() / "reports" / f"{stem}.html"
     config: dict[str, Any] = yaml.safe_load((HERE / "bars_checks.yaml").read_text())
-    config["ts_unit"] = "s"
+    config |= {"ts_unit": "s", "sessions": "24/7"}  # Crypto never closes.
     try:
         candles = fetch(args.product, args.granularity, start, end)
         if not candles:
