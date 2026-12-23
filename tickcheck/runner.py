@@ -279,8 +279,6 @@ def result_of(
         samples = tuple(
             _sample(check, row) for row in found.violations.head(MAX_SAMPLES).rows(named=True)
         )
-    except ConfigError:
-        raise
     except Exception as error:
         return CheckResult(
             check=check.name,

@@ -292,9 +292,12 @@ def test_mistakes_in_the_config_are_found_early() -> None:
         stream.add(EDGES["missing_bars"][1])
 
 
-def test_a_check_that_breaks_does_not_stop_the_others(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize("kind_of_error", [ValueError, ConfigError, DataError])
+def test_a_check_that_breaks_does_not_stop_the_others(
+    kind_of_error: type[Exception], monkeypatch: pytest.MonkeyPatch
+) -> None:
     def broken(*_: Any) -> pl.LazyFrame:
-        raise ValueError("broken on purpose")
+        raise kind_of_error("broken on purpose")
 
     monkeypatch.setattr(type(registry()["sequence_gaps"]), "polars", broken)
     setup = config("trades", {"sequence_gaps": None, "duplicate_rows": None})
@@ -304,20 +307,21 @@ def test_a_check_that_breaks_does_not_stop_the_others(monkeypatch: pytest.Monkey
     assert [result.status for result in report.results] == ["error", "fail"]
 
 
+@pytest.mark.parametrize("kind_of_error", [ValueError, ConfigError])
 @pytest.mark.parametrize("backend", BACKENDS)
 def test_a_lookback_that_breaks_is_the_result_of_its_check(
-    backend: Backend, monkeypatch: pytest.MonkeyPatch
+    backend: Backend, kind_of_error: type[Exception], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """As with any other mistake in a check, such as one from a plugin."""
 
     def broken(*_: Any) -> Rows:
-        raise ValueError("broken on purpose")
+        raise kind_of_error("broken on purpose")
 
     monkeypatch.setattr(type(registry()["sequence_gaps"]), "lookback", broken)
     frame = EDGES["monotonic_timestamps"][1]
     setup = config("trades", {"sequence_gaps": None, "monotonic_timestamps": None})
     bad, good = in_chunks(cut(frame, 25), setup, backend).results
-    assert (bad.status, bad.error) == ("error", "ValueError: broken on purpose")
+    assert (bad.status, bad.error) == ("error", f"{kind_of_error.__name__}: broken on purpose")
     alone = config("trades", {"monotonic_timestamps": None})
     assert (good,) == tickcheck.run(frame, alone, backend=backend).results
     assert good.status == "fail"
