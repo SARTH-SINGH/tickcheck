@@ -88,3 +88,9 @@ def test_the_api_page_names_every_command_and_option() -> None:
         for parameter in command.params:
             for option in (o for o in parameter.opts if o.startswith("--")):
                 assert f"`{option}`" in text, f"{name} {option}"
+
+
+def test_the_readme_runs_the_tests_in_parallel() -> None:
+    (commands,) = blocks(section(README, "Development"), "bash")
+
+    assert "uv run pytest -q -n auto" in commands.splitlines()
