@@ -6,8 +6,10 @@ import polars as pl
 import pytest
 from conftest import Finder
 
+import tickcheck
 from tickcheck.checks import get_check
 from tickcheck.model import Kind
+from tickcheck.streaming import Stream
 
 
 def feed(
@@ -81,3 +83,27 @@ def test_rows_without_a_number_are_passed_over(find: Finder) -> None:
 def test_the_rows_of_a_snapshot_share_their_number(find: Finder, step: int) -> None:
     book = feed([1, 1, 1, 1 + step, 1 + step]).with_columns(side=pl.lit("bid"))
     assert gaps(find, book, "book_l2") == ([(3, 2, 3)] if step == 2 else [])
+
+
+def test_in_chunks_only_the_last_row_of_each_channel_is_kept() -> None:
+    rows = 400
+    data = pl.DataFrame(
+        {
+            "ts": [f"2026-03-09T13:{at // 60:02}:{at % 60:02}Z" for at in range(rows)],
+            "symbol": ["A", "A", "A", "B"] * 100,
+            "price": [1.0] * rows,
+            "size": [1.0] * rows,
+            # Four series in turns, each far from the others. Two of them skip a number.
+            "seq": [at // 4 + 1_000 * (at % 4) + (at in (201, 399)) for at in range(rows)],
+            "channel": ["x", "y", None, None] * 100,
+        }
+    )
+    config = {"kind": "trades", "checks": {"sequence_gaps": None}}
+    stream = Stream(config)
+    for at in range(0, rows, 7):
+        stream.add(data[at : at + 7])
+
+    assert stream.rows_kept == 4
+    report = stream.report()
+    assert [sample.row for sample in report.results[0].samples] == [201, 399]
+    assert report == tickcheck.run(data, config)
