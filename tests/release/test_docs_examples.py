@@ -237,8 +237,8 @@ def test_the_streaming_page_says_what_each_check_keeps() -> None:
                 kept[name] = "all rows"
             case Rows(count=0):
                 kept[name] = "nothing"
-            case Rows(count=1):
-                kept[name] = "the last row of each symbol"
+            case Rows(count=1, by=by):
+                kept[name] = f"the last row of each {' and '.join(by)}"
             case Rows():
                 kept[name] = "the last rows of each symbol, as many as its `window`"
     assert listed == kept
