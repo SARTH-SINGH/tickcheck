@@ -87,3 +87,9 @@ def test_the_trial_index_is_named_and_the_real_one_is_the_default() -> None:
 def test_the_docs_are_deployed_from_main_only() -> None:
     assert triggers("docs.yml")["push"] == {"branches": ["main"]}
     assert load("docs.yml")["jobs"]["deploy"]["if"] == "github.ref == 'refs/heads/main'"
+
+
+def test_a_release_without_a_description_is_refused() -> None:
+    # `--strict` turns twine's warning about a missing description into a failure.
+    commands = [step.get("run", "") for step in load("release.yml")["jobs"]["build"]["steps"]]
+    assert "uvx twine@7.0.0 check --strict dist/*" in commands

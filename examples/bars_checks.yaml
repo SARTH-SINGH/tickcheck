@@ -1,0 +1,7 @@
+# The checks to run on bars. Each one is on the list at
+# https://broiisapro.github.io/tickcheck/checks/
+kind: bars
+checks:
+  nonpositive_values:
+  ohlc_consistency:
+  price_jump:
