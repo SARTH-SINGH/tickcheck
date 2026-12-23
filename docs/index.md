@@ -71,4 +71,5 @@ could not finish, so a pipeline can stop on it. `report.model_dump_json()` gives
 as JSON.
 
 Instead of a DataFrame you can pass the path of a Parquet or CSV file. See
-[Configuration](guide/configuration.md) for the data tickcheck reads and every setting.
+[Configuration](guide/configuration.md) for the data tickcheck reads and every setting, and
+[Command line and reports](guide/reports.md) to check files without writing Python.

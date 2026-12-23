@@ -1,6 +1,7 @@
 """The code in the README and on the docs pages runs, and prints what they say it prints."""
 
 import re
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -15,6 +16,7 @@ DOCS = Path(__file__).parents[2] / "docs"
 README = DOCS.parent / "README.md"
 HOME = DOCS / "index.md"
 CONFIGURATION = DOCS / "guide" / "configuration.md"
+REPORTS = DOCS / "guide" / "reports.md"
 
 
 def blocks(page: Path, language: str) -> list[str]:
@@ -80,3 +82,50 @@ def test_the_readme_links_work_away_from_the_repository() -> None:
     assert links
     for link in links:
         assert link.startswith("https://"), link
+
+
+def run_python(folder: Path, *arguments: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [sys.executable, *arguments],
+        cwd=folder,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+@pytest.fixture
+def example_files(tmp_path: Path) -> Path:
+    """The data and the config that the page about reports starts with."""
+    (config,), (data,) = blocks(REPORTS, "yaml"), blocks(REPORTS, "csv")
+    (tmp_path / "checks.yaml").write_text(config, encoding="utf-8")
+    (tmp_path / "trades.csv").write_text(data, encoding="utf-8")
+    return tmp_path
+
+
+def test_the_commands_shown_work(example_files: Path) -> None:
+    shown = blocks(REPORTS, "console")
+    assert len(shown) >= 3
+    for block in shown:
+        command, _, output = block.partition("\n")
+        program, *arguments = shlex.split(command.removeprefix("$ "))
+        assert program == "tickcheck", command
+
+        done = run_python(example_files, "-c", "from tickcheck.cli import app; app()", *arguments)
+
+        # Where the page shows output, it is the whole of it. A command shown alone must succeed.
+        if output:
+            assert done.stdout == output, done.stderr
+        else:
+            assert done.returncode == 0, done.stderr
+
+
+def test_the_pytest_example_fails_on_the_bad_data(example_files: Path) -> None:
+    (program,) = blocks(REPORTS, "python")
+    (example_files / "test_trades.py").write_text(program, encoding="utf-8")
+
+    done = run_python(example_files, "-m", "pytest", "-q", "-p", "no:cacheprovider")
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "price is 0.0" in done.stdout
