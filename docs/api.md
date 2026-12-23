@@ -25,9 +25,9 @@ Everything in `tickcheck.__all__`:
 Besides these: `tickcheck.pytest_plugin.assert_tickcheck` with the pytest fixture of the same name,
 and `tickcheck.profile.suggest`.
 
-For data that arrives in chunks, `tickcheck.streaming.Stream`: `add()` takes the next chunk,
-`report()` gives what `run` would give for all chunks in one piece, and `rows_kept` says how many
-rows are held in memory.
+For [data that arrives in chunks](guide/streaming.md), `Stream`, at `tickcheck.streaming.Stream`:
+`add()` takes the next chunk, `report()` gives what `run` would give for all chunks in one piece,
+and `rows_kept` says how many rows are held in memory.
 
 For pipeline tools, each needing the extra of the same name:
 

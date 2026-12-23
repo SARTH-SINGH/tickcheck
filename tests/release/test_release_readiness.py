@@ -132,3 +132,11 @@ def test_the_api_page_names_the_stream_and_what_it_offers() -> None:
     for name in offered:
         call = name if isinstance(vars(Stream)[name], property) else f"{name}()"
         assert f"`{call}`" in text, name
+
+
+@pytest.mark.parametrize("guide", ["streaming", "plugins", "pipelines"])
+def test_the_readme_leads_to_the_guides(guide: str) -> None:
+    address = f"https://broiisapro.github.io/tickcheck/guide/{guide}/"
+
+    assert address in section(README, "Documentation")
+    assert (ROOT / "docs" / "guide" / f"{guide}.md").is_file()
