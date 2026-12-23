@@ -5,6 +5,10 @@ description = "An example of a custom check for tickcheck."
 requires-python = ">=3.11"
 dependencies = ["tickcheck"]
 
+[project.optional-dependencies]
+# The test runs the check on both engines.
+test = ["pytest>=8", "tickcheck[duckdb]"]
+
 # tickcheck finds the check by this entry. Its name must be the name of the check.
 [project.entry-points."tickcheck.checks"]
 my_custom_check = "my_custom_check:MyCustomCheck"
