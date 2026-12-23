@@ -73,6 +73,30 @@ It exits with 0 when the data is fine, 1 when it isn't, and 2 when the config or
 The exact definitions, with every parameter and default, are in the
 [documentation](https://broiisapro.github.io/tickcheck/checks/).
 
+## Precision and recall
+
+Measured on generated data with errors put in on purpose, not on real data. Each number is the
+lowest over five random seeds and every kind of data the check works on.
+[How it is measured](https://broiisapro.github.io/tickcheck/scores/).
+
+<!-- scores: start -->
+| Check | Precision | Recall |
+|---|---|---|
+| `crossed_book` | 1.000 | 1.000 |
+| `duplicate_rows` | 1.000 | 1.000 |
+| `locked_book` | 1.000 | 1.000 |
+| `missing_bars` | 1.000 | 1.000 |
+| `monotonic_timestamps` | 1.000 | 1.000 |
+| `nonpositive_values` | 1.000 | 1.000 |
+| `ohlc_consistency` | 1.000 | 1.000 |
+| `out_of_session` | 1.000 | 1.000 |
+| `outlier_prints` | 1.000 | 1.000 |
+| `price_jump` | 1.000 | 1.000 |
+| `sequence_gaps` | 1.000 | 1.000 |
+| `stale_quotes` | 1.000 | 1.000 |
+| `timestamp_resolution` | 1.000 | 1.000 |
+<!-- scores: end -->
+
 ## Try it on real data
 
 From a clone, these download public data without a key, check it and write an HTML report:
