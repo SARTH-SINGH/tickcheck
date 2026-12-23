@@ -74,6 +74,7 @@ memory grows with the data. The violations found so far are kept too.
 | `price_jump` | the last row of each symbol |
 | `stale_quotes` | the last row of each symbol |
 | `outlier_prints` | the last rows of each symbol, as many as its `window` |
+| `sequence_gaps` | the last row of each symbol and channel |
 | `nonpositive_values` | nothing |
 | `ohlc_consistency` | nothing |
 | `out_of_session` | nothing |
@@ -81,7 +82,6 @@ memory grows with the data. The violations found so far are kept too.
 | `crossed_book` | all rows |
 | `duplicate_rows` | all rows |
 | `locked_book` | all rows |
-| `sequence_gaps` | all rows |
 | `missing_bars` | all rows |
 
 All rows are kept once, however many checks need them. `stream.rows_kept` says how many rows are

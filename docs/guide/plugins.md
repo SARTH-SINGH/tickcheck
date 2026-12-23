@@ -77,6 +77,16 @@ be the name of the check:
 my_custom_check = "my_custom_check:MyCustomCheck"
 ```
 
+## Test it
+
+Run the check on both engines, on data where you know which rows are wrong. The example does this in
+`test_my_custom_check.py`. The DuckDB engine needs the `duckdb` extra:
+
+```bash
+pip install "tickcheck[duckdb] @ git+https://github.com/broiisapro/tickcheck" pytest
+pytest tickcheck/examples/custom_check_plugin
+```
+
 ## When something is wrong
 
 - If a check can't be loaded, `tickcheck explain` with its name says why. The other checks keep
