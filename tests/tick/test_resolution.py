@@ -8,6 +8,7 @@ import pytest
 from conftest import Finder, find_on_both
 
 from tickcheck.checks import get_check
+from tickcheck.checks.base import Everything, Rows
 from tickcheck.model import NS_PER_UNIT, ConfigError, TimeUnit
 
 NOON = int(datetime(2026, 3, 9, 12, tzinfo=UTC).timestamp()) * 10**9
@@ -117,3 +118,10 @@ def test_limits_in_the_wrong_order_are_refused(find: Finder) -> None:
 def test_resolution_messages(likely: str | None, actual: str | None, message: str) -> None:
     found = {"row": 0, "symbol": "A", "ts_ns": 7, "likely_unit": likely, "actual_unit": actual}
     assert get_check("timestamp_resolution").describe(found) == message
+
+
+def test_only_the_expected_unit_needs_all_of_the_data() -> None:
+    check = get_check("timestamp_resolution")
+    assert check.lookback(check.Params()) == Rows(0)
+    expected = check.Params.model_validate({"expected_unit": "ms"})
+    assert check.lookback(expected) == Everything()

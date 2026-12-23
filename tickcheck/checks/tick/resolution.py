@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Final
 import polars as pl
 from pydantic import Field
 
-from tickcheck.checks.base import Check, Context, Everything
+from tickcheck.checks.base import Check, Context, Everything, Rows
 from tickcheck.model import KINDS, NS_PER_UNIT, Scalar, TimeUnit, format_ts
 from tickcheck.params import CheckParams, Moment, parse_moment
 
@@ -52,8 +52,8 @@ class TimestampResolution(Check[ResolutionParams]):
     def problem(self, params: ResolutionParams, ctx: Context) -> str | None:
         return "earliest is after latest" if params.earliest > params.latest else None
 
-    def lookback(self, params: ResolutionParams) -> Everything:
-        return Everything()
+    def lookback(self, params: ResolutionParams) -> Rows | Everything:
+        return Rows(0) if params.expected_unit is None else Everything()
 
     def polars(self, data: pl.LazyFrame, params: ResolutionParams, ctx: Context) -> pl.LazyFrame:
         ts = pl.col("ts_ns")

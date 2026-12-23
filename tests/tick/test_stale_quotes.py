@@ -7,6 +7,7 @@ import pytest
 from conftest import Finder
 
 from tickcheck.checks import get_check
+from tickcheck.checks.base import Everything, Rows
 from tickcheck.model import ConfigError
 
 SECOND = 10**9
@@ -109,7 +110,14 @@ def test_a_gap_longer_than_64_bits_can_hold(find: Finder) -> None:
 
 def test_stale_messages() -> None:
     check = get_check("stale_quotes")
-    found = {"row": 1, "symbol": "A", "ts_ns": 0, "gap_ns": 65_500_000_000, "at_end": False}
-    assert check.describe(found) == "65.5 s of open market since the previous quote"
+    found = {"row": 1, "symbol": "A", "ts_ns": 0, "gap_ns": 42_500_000_000, "at_end": False}
+    assert check.describe(found) == "42.5s of open market since the previous quote"
     at_end = found | {"at_end": True}
-    assert check.describe(at_end) == "no quote after this one in 65.5 s of open market"
+    assert check.describe(at_end) == "no quote after this one in 42.5s of open market"
+
+
+def test_only_the_last_quote_needs_all_of_the_data() -> None:
+    check = get_check("stale_quotes")
+    assert check.lookback(check.Params()) == Rows(1)
+    ended = check.Params.model_validate({"end": "2026-03-06"})
+    assert check.lookback(ended) == Everything()
