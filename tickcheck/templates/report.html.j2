@@ -39,7 +39,8 @@ th, td { border-bottom: 1px solid var(--line); padding: .4rem .75rem .4rem 0; te
   vertical-align: top; }
 th { color: var(--quiet); font-size: .875rem; font-weight: 500; }
 .number { text-align: right; }
-.time { white-space: nowrap; }
+.time, .row { white-space: nowrap; }
+.symbol { min-width: 7rem; }
 a { color: inherit; }
 footer { margin-top: 2rem; }
 code { background: var(--band); border-radius: 3px; padding: .1em .3em;
@@ -103,8 +104,8 @@ code { background: var(--band); border-radius: 3px; padding: .1em .3em;
 {% for sample in result.samples %}
 {% set row, symbol, time = sample.place %}
 <tr>
-<td data-name="Row">{{ "none" if sample.row is none else sample.row }}</td>
-<td data-name="Symbol">{{ symbol }}</td>
+<td class="row" data-name="Row">{{ "none" if sample.row is none else sample.row }}</td>
+<td class="symbol" data-name="Symbol">{{ symbol }}</td>
 <td class="time" data-name="Time">{{ time }}</td>
 <td>{{ sample.message }}</td>
 </tr>

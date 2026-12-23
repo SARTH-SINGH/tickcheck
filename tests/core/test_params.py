@@ -50,6 +50,25 @@ def test_length_text_is_exact(ns: int) -> None:
 
 
 @pytest.mark.parametrize(
+    ("ns", "text"),
+    [
+        (0, "0s"),
+        (2_427_947_000, "2.427947s"),
+        (2_000_000_001, "2.000000001s"),
+        (90 * 10**9, "90s"),
+        (120 * 10**9, "2m"),
+        (7200 * 10**9, "2h"),
+        (3 * 86_400 * 10**9, "3d"),
+        (1_500_000, "1.5ms"),
+        (50_000, "50us"),
+        (999, "999ns"),
+    ],
+)
+def test_lengths_are_easy_to_read(ns: int, text: str) -> None:
+    assert format_duration(ns) == text
+
+
+@pytest.mark.parametrize(
     "value",
     ["2026-03-08T00:00:00Z", "2026-03-08", date(2026, 3, 8), datetime(2026, 3, 8)],
 )
