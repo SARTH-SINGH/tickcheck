@@ -171,7 +171,7 @@ With [uv](https://docs.astral.sh/uv/):
 git clone https://github.com/broiisapro/tickcheck
 cd tickcheck
 uv sync --frozen --all-extras
-uv run pytest -q
+uv run pytest -q -n auto
 ```
 
 [MIT licence](https://github.com/broiisapro/tickcheck/blob/main/LICENSE).
