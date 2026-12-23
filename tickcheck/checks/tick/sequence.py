@@ -5,7 +5,7 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from tickcheck.checks.base import Check, Context, Keys
+from tickcheck.checks.base import Check, Context, Rows
 from tickcheck.model import Scalar
 from tickcheck.params import CheckParams
 
@@ -32,8 +32,8 @@ class SequenceGaps(Check[SequenceParams]):
     def needs(self, params: SequenceParams, ctx: Context) -> tuple[str, ...]:
         return "seq", "symbol"
 
-    def lookback(self, params: SequenceParams) -> Keys:
-        return Keys(("symbol", "channel"))
+    def lookback(self, params: SequenceParams) -> Rows:
+        return Rows(1, by=("symbol", "channel"))
 
     def polars(self, data: pl.LazyFrame, params: SequenceParams, ctx: Context) -> pl.LazyFrame:
         previous = pl.col("seq").shift(1).over("symbol", "channel", order_by="row")
