@@ -8,10 +8,14 @@ from typing import Any, Protocol
 import polars as pl
 import pytest
 
+from tickcheck import checks
 from tickcheck.config import load_config
 from tickcheck.model import COLUMNS, KINDS, Kind
 from tickcheck.normalize import Data
 from tickcheck.runner import Found, open_data, plan_check
+
+# The tests are about the checks of the library, whatever plugins are installed next to it.
+checks.entry_points = lambda **_: ()  # type: ignore[assignment]
 
 SECOND = 10**9
 FRIDAY_OPEN = int(datetime(2026, 3, 6, 14, 30, tzinfo=UTC).timestamp()) * SECOND

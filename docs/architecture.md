@@ -76,6 +76,11 @@ both engines" into "these two tables are equal", floats included.
 
 `tickcheck/checks/nonpositive.py` is the shortest example.
 
+Another package can add a check too, with an entry point in the group `tickcheck.checks`.
+`examples/custom_check_plugin/` is a complete one. A plugin is imported when its check is asked for,
+or when all checks are listed. If that fails, only its own check is missing, and asking for it says
+why. It can't replace a check of the library.
+
 ## Rows a check can't judge
 
 A missing value is never a violation. The runner takes out the rows that lack a value the check
