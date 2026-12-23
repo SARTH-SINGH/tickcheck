@@ -13,8 +13,12 @@ results as text, JSON, HTML or a failing pytest assertion. It never changes your
 tickcheck needs Python 3.11 or newer. Until the first release, install it from GitHub:
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 pip install "git+https://github.com/broiisapro/tickcheck"
 ```
+
+On Windows, the second line is `.venv\Scripts\activate`.
 
 To run checks on DuckDB as well, install the extra:
 
@@ -51,6 +55,43 @@ tickcheck run --config checks.yaml trades.parquet --html report.html
 ```
 
 It exits with 0 when the data is fine, 1 when it isn't, and 2 when the config or the data can't be used.
+
+## See a report
+
+tickcheck can make data with errors in it, so you can see a report before you use your own. Save
+this as `checks.yaml`, in the folder you are in:
+
+```yaml
+kind: trades
+sessions: XNYS
+checks:
+  nonpositive_values:
+  timestamp_resolution:
+  monotonic_timestamps:
+  duplicate_rows:
+  sequence_gaps:
+  out_of_session:
+  outlier_prints:
+```
+
+Then make a file of trades with errors in it, and check it:
+
+```bash
+python -m tickcheck.synth --kind trades --rows 100000 --inject all --seed 3 --out trades.parquet
+tickcheck run --config checks.yaml trades.parquet --html report.html
+```
+
+The second command lists what it found, exits with 1 and ends with:
+
+```text
+NOT OK: 7 failed
+```
+
+Open `report.html` in a browser. This is the top of it:
+
+![The report: seven checks failed, with the number of violations of each and the first rows found](https://raw.githubusercontent.com/broiisapro/tickcheck/main/docs/img/report.png)
+
+The data starts in 1970 because some of the injected errors are times in the wrong unit.
 
 ## Checks
 
@@ -113,6 +154,7 @@ uv run python examples/coinbase_candles.py    # three days of candles from Coinb
 - [Configuration](https://broiisapro.github.io/tickcheck/guide/configuration/)
 - [Command line, reports and tests](https://broiisapro.github.io/tickcheck/guide/reports/)
 - [Architecture](https://broiisapro.github.io/tickcheck/architecture/)
+- [Public API and versions](https://broiisapro.github.io/tickcheck/api/)
 
 ## Limits
 
