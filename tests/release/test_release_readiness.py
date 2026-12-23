@@ -12,6 +12,7 @@ import typer.main
 
 import tickcheck
 from tickcheck.cli import app
+from tickcheck.streaming import Stream
 
 ROOT = Path(__file__).parents[2]
 README = ROOT / "README.md"
@@ -120,3 +121,14 @@ def test_the_readme_and_home_page_lead_to_the_pipeline_guides(library: str) -> N
 
     assert address in section(README, "Documentation")
     assert f"(integrations/{library}.md)" in (ROOT / "docs" / "index.md").read_text("utf-8")
+
+
+def test_the_api_page_names_the_stream_and_what_it_offers() -> None:
+    offered = [name for name in vars(Stream) if not name.startswith("_")]
+    assert offered
+    text = API.read_text(encoding="utf-8")
+
+    assert "`tickcheck.streaming.Stream`" in text
+    for name in offered:
+        call = name if isinstance(vars(Stream)[name], property) else f"{name}()"
+        assert f"`{call}`" in text, name
