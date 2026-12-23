@@ -101,9 +101,9 @@ needs in `lookback`, and gets them together with the new ones:
 
 | `lookback` | What decides about a row | What is kept |
 |---|---|---|
-| `Rows(n)` | The `n` rows before it of its symbol, or of its group with `by` | Those rows |
-| `Keys(columns)` | All rows with the same values in these columns | All data |
-| `Everything()` | The data as a whole, so the check runs when the report is made | All data |
+| `Rows` | A fixed number of rows before it, of the same symbol or another group | Those rows |
+| `Keys` | All rows with the same values in some columns | All data |
+| `Everything` | The data as a whole, so the check runs when the report is made | All data |
 
 With `Keys`, a new row can also change what was found in an earlier one. A snapshot of an order book
 may start in one chunk and end in the next, for example. So the findings of all rows that share a
