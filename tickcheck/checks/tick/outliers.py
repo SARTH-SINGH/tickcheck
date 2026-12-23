@@ -4,6 +4,7 @@ from collections.abc import Mapping
 from typing import TYPE_CHECKING, Final
 
 import numpy as np
+import numpy.typing as npt
 import polars as pl
 from pydantic import Field
 
@@ -71,7 +72,8 @@ class OutlierPrints(Check[OutlierParams]):
 
     def polars(self, data: pl.LazyFrame, params: OutlierParams, ctx: Context) -> pl.LazyFrame:
         price, median = pl.col("price"), pl.col("median")
-        # `rolling_median` rounds differently when the two middle prices are far apart.
+        # `rolling_median` rounds differently when the two middle prices are far apart. Halves are
+        # added, as DuckDB does, because the sum of two very large prices would be infinite.
         lower, higher = (
             price.rolling_quantile(
                 0.5, side, window_size=params.window, min_samples=params.min_trades
@@ -89,7 +91,7 @@ class OutlierPrints(Check[OutlierParams]):
         )
         return (
             data.select("row", "symbol", "ts_ns", "price")
-            .with_columns(median=((lower + higher) / 2).shift(1).over("symbol", order_by="row"))
+            .with_columns(median=(lower / 2 + higher / 2).shift(1).over("symbol", order_by="row"))
             .with_columns(spread=spread)
             .with_columns(allowed=limit * pl.max_horizontal("spread", least))
             .filter(pl.col("spread").is_not_null(), (price - median).abs() > pl.col("allowed"))
@@ -132,14 +134,24 @@ def _spreads(rows: pl.Series, window: int) -> pl.Series:
     spreads = np.full(len(price), np.nan)
     wanted = np.flatnonzero(unsettled)
     early, full = wanted[wanted < window], wanted[wanted >= window]
-    for at in early:
-        spreads[at] = np.median(np.abs(price[:at] - median[at]))
     size = max(1, _CELLS // window)
-    for start in range(0, len(full), size):
-        some = full[start : start + size]
-        past = price[some[:, None] - np.arange(1, window + 1)]
-        spreads[some] = np.median(np.abs(past - median[some, None]), axis=1)
+    with np.errstate(over="ignore"):  # Infinity is the right distance between the largest floats.
+        for at in early:
+            spreads[at] = _middle(np.abs(price[:at] - median[at]))
+        for start in range(0, len(full), size):
+            some = full[start : start + size]
+            past = price[some[:, None] - np.arange(1, window + 1)]
+            spreads[some] = _middle(np.abs(past - median[some, None]))
     return pl.Series(spreads, nan_to_null=True)
+
+
+def _middle(values: npt.NDArray[np.float64]) -> npt.NDArray[np.float64]:
+    """The median along the last axis, rounded as DuckDB does it. `np.median` can overflow."""
+    count = values.shape[-1]
+    lower, higher = (count - 1) // 2, count // 2
+    ordered = np.partition(values, (lower, higher), axis=-1)
+    middle: npt.NDArray[np.float64] = ordered[..., lower] / 2 + ordered[..., higher] / 2
+    return middle
 
 
 CHECKS = (OutlierPrints(),)
