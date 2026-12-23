@@ -13,7 +13,7 @@ import polars as pl
 import yaml
 
 from tickcheck import __version__
-from tickcheck.checks import registry
+from tickcheck.checks import broken_plugins, registry
 from tickcheck.checks.base import AnyCheck, Context
 from tickcheck.config import CheckConfig, Config, load_config
 from tickcheck.model import COLUMNS, KINDS, OPTIONAL, ConfigError, DataError, Kind
@@ -152,7 +152,7 @@ def suggest(data: Data, config: Config | Mapping[str, Any] | None = None) -> Sug
     if "kind" not in known:
         known["kind"] = _guess_kind(data, known.get("columns", {}))
     opened, settled = _open(data, load_config(known))
-    checks, reasons, left_out = {}, {}, {}
+    checks, reasons, left_out = {}, {}, broken_plugins()
     for name, check in registry().items():
         if settled.kind not in check.kinds:
             continue

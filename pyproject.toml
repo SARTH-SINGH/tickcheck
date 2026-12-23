@@ -112,6 +112,7 @@ ignore = ["S608"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S101", "S311", "S603"]
 "scripts/**" = ["S603", "S607"]
+"examples/custom_check_plugin/**" = ["ARG002", "RUF012", "S101"]
 # Checks share one signature, so some ignore an argument. Their `fields` are never changed.
 "tickcheck/checks/**" = ["ARG002", "RUF012"]
 
