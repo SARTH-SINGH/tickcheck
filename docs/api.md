@@ -25,6 +25,14 @@ Everything in `tickcheck.__all__`:
 Besides these: `tickcheck.pytest_plugin.assert_tickcheck` with the pytest fixture of the same name,
 and `tickcheck.profile.suggest`.
 
+For pipeline tools, each needing the extra of the same name:
+
+| Name | What it is |
+|---|---|
+| `tickcheck.integrations.dagster.asset_checks` | A config as [Dagster](integrations/dagster.md) asset checks |
+| `tickcheck.integrations.dagster.check_results` | A report as Dagster check results |
+| `tickcheck.integrations.pandera.schema_checks` | A config as checks of a [Pandera](integrations/pandera.md) schema |
+
 ### Command line
 
 | Command | Options |

@@ -1,5 +1,6 @@
 """What a stranger follows, and what the pages promise to keep."""
 
+import inspect
 import re
 import shlex
 import subprocess
@@ -94,3 +95,28 @@ def test_the_readme_runs_the_tests_in_parallel() -> None:
     (commands,) = blocks(section(README, "Development"), "bash")
 
     assert "uv run pytest -q -n auto" in commands.splitlines()
+
+
+@pytest.mark.parametrize("library", ["dagster", "pandera"])
+def test_the_api_page_names_what_the_pipeline_helpers_offer(library: str) -> None:
+    module = pytest.importorskip(f"tickcheck.integrations.{library}")
+    offered = [
+        name
+        for name, value in vars(module).items()
+        if inspect.isfunction(value)
+        and value.__module__ == module.__name__
+        and not name.startswith("_")
+    ]
+    assert offered
+    text = API.read_text(encoding="utf-8")
+
+    for name in offered:
+        assert f"`tickcheck.integrations.{library}.{name}`" in text, name
+
+
+@pytest.mark.parametrize("library", ["dagster", "pandera"])
+def test_the_readme_and_home_page_lead_to_the_pipeline_guides(library: str) -> None:
+    address = f"https://broiisapro.github.io/tickcheck/integrations/{library}/"
+
+    assert address in section(README, "Documentation")
+    assert f"(integrations/{library}.md)" in (ROOT / "docs" / "index.md").read_text("utf-8")
