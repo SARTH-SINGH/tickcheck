@@ -11,6 +11,8 @@ import pytest
 import yaml
 
 import tickcheck
+from tickcheck.checks import registry
+from tickcheck.model import KINDS
 
 DOCS = Path(__file__).parents[2] / "docs"
 README = DOCS.parent / "README.md"
@@ -129,3 +131,18 @@ def test_the_pytest_example_fails_on_the_bad_data(example_files: Path) -> None:
 
     assert done.returncode == 1, done.stdout + done.stderr
     assert "price is 0.0" in done.stdout
+
+
+def test_the_readme_lists_the_checks_there_are() -> None:
+    text = README.read_text(encoding="utf-8")
+    listed = dict(re.findall(r"^\| `(\w+)` \| .+? \| (.+?) \|$", text, re.MULTILINE))
+    # Not those of plugins, which someone may have installed.
+    ours = {
+        name: check
+        for name, check in registry().items()
+        if type(check).__module__.startswith("tickcheck.")
+    }
+    assert set(listed) == set(ours)
+    for name, check in ours.items():
+        kinds = "all" if len(check.kinds) == len(KINDS) else ", ".join(sorted(check.kinds))
+        assert listed[name] == kinds, name
