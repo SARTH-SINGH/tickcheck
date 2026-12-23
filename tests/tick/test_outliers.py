@@ -104,6 +104,17 @@ def test_negative_prices_have_a_floor_too(find: Finder) -> None:
     assert outliers(find, trades([-100.0] * 30 + [-101.5]), **params) == [30]
 
 
+def test_prices_near_the_largest_float(find: Finder) -> None:
+    """The sum of two of them is too large for a float, but their middle isn't."""
+    prices = [1e308] * 30 + [100.0] * 30
+    # The old price stays the middle until 25 of the last 50 trades are at the new one.
+    assert outliers(find, trades(prices)) == list(range(30, 55))
+    high = [1.7e308, 1.6e308] * 30
+    assert outliers(find, trades(high), min_trades=50) == []
+    [found] = find("outlier_prints", trades([*high, -1.7e308]), min_trades=50)
+    assert found["median"] == pytest.approx(1.65e308)
+
+
 def test_a_window_smaller_than_the_least_trades_is_refused(find: Finder) -> None:
     with pytest.raises(ConfigError, match="min_trades is 20, more than the window of 10"):
         outliers(find, trades([1.0]), window=10)
