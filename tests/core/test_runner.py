@@ -132,7 +132,7 @@ def test_a_check_that_breaks_is_reported_and_the_others_run(
     monkeypatch: pytest.MonkeyPatch, backend: Backend, sql: str, expected: str
 ) -> None:
     both = {"broken": Broken(sql), **checks.registry()}
-    monkeypatch.setattr(checks, "registry", lambda: both)
+    monkeypatch.setattr(checks, "_own", lambda: both)
     config = {
         "kind": "trades",
         "ts_unit": "ns",
@@ -149,7 +149,7 @@ def test_a_check_only_sees_rows_it_can_judge(
     monkeypatch: pytest.MonkeyPatch, backend: Backend
 ) -> None:
     check = Broken("SELECT row, symbol, ts_ns, row AS extra FROM {table} ORDER BY row DESC")
-    monkeypatch.setattr(checks, "registry", lambda: {"broken": check})
+    monkeypatch.setattr(checks, "_own", lambda: {"broken": check})
     data = trades(4).with_columns(size=pl.Series([1.0, None, float("nan"), 2.0]))
     config = {"kind": "trades", "ts_unit": "ns", "checks": {"broken": None}}
     got = tickcheck.run(data, config, backend=backend).results[0]

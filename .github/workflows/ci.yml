@@ -162,6 +162,11 @@ jobs:
           printf 'kind: trades\nchecks:\n  nonpositive_values:\n' > config.yaml
           clean/bin/tickcheck run --config config.yaml --html report.html data.csv
           grep -q '<h1 class="pass">OK</h1>' report.html
+      - name: Install the example plugin next to it
+        run: |
+          uv pip install --python "$RUNNER_TEMP/clean" -e examples/custom_check_plugin 'duckdb>=2,<3' pyarrow pytest
+          "$RUNNER_TEMP/clean/bin/tickcheck" explain my_custom_check
+          "$RUNNER_TEMP/clean/bin/python" -m pytest -q examples/custom_check_plugin
 
   fresh-clone:
     # Everything version 1 promises, on a million rows of each kind.
