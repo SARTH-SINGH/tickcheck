@@ -42,11 +42,20 @@ def parse_duration(value: object) -> int:
 
 
 def format_duration(ns: int) -> str:
-    """The shortest text that `parse_duration` turns back into `ns`."""
-    for unit, size in _NS_PER.items():
-        if ns and ns % size == 0:
-            return f"{ns // size}{unit}"
-    return "0s"
+    """Text that people can read and `parse_duration` turns back into exactly `ns`.
+
+    Whole days, hours and minutes are written as such: `2h`. Anything else is in the largest of
+    the smaller units: `2.427947s`.
+    """
+    if ns == 0:
+        return "0s"
+    for unit in ("d", "h", "m"):
+        if ns % _NS_PER[unit] == 0:
+            return f"{ns // _NS_PER[unit]}{unit}"
+    unit = next(unit for unit in ("s", "ms", "us", "ns") if ns >= _NS_PER[unit])
+    whole, rest = divmod(ns, _NS_PER[unit])
+    decimals = str(rest).zfill(len(str(_NS_PER[unit])) - 1).rstrip("0")
+    return f"{whole}.{decimals}{unit}" if decimals else f"{whole}{unit}"
 
 
 def parse_moment(value: object) -> int:

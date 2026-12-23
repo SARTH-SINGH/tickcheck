@@ -114,6 +114,15 @@ def test_the_page_needs_nothing_else() -> None:
         assert outside not in html
 
 
+def test_rows_and_short_symbols_stay_on_one_line() -> None:
+    """A browser breaks any other cell at any letter, so that long text can't widen the page."""
+    html = report_with("x").to_html()
+    assert ".time, .row { white-space: nowrap; }" in html
+    assert ".symbol { min-width: 7rem; }" in html
+    assert '<td class="row" data-name="Row">1234</td>' in html
+    assert '<td class="symbol" data-name="Symbol">x</td>' in html
+
+
 def test_it_shows_every_result() -> None:
     words = " ".join(page(report_with("x")).words.split())
     assert "Not OK 1 failed, 1 could not finish, 1 passed, 1 skipped" in words
