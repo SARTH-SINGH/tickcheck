@@ -255,6 +255,16 @@ def test_a_report_after_every_chunk(backend: Backend, messy: Fixtures) -> None:
         assert stream.report() == tickcheck.run(frame.head(rows), setup, backend=backend)
 
 
+def test_rows_without_a_time_repeat_across_chunks() -> None:
+    """Their chunks have no time in common, and still belong together."""
+    lost = trades(1).with_columns(ts=pl.lit(None, pl.Int64))
+    frame = pl.concat([trades(10), lost, trades(20).tail(10), lost])
+    setup = config("trades", {"duplicate_rows": None})
+    whole = tickcheck.run(frame, setup)
+    assert whole.results[0].violations == 1
+    assert in_chunks([frame[:11], frame[11:]], setup) == whole
+
+
 def test_nothing_yet() -> None:
     setup = config("trades", {"nonpositive_values": None, "timestamp_resolution": None})
     assert Stream(setup).report() == tickcheck.run(trades(0), setup)
@@ -266,8 +276,8 @@ def test_a_chunk_that_cannot_be_read_changes_nothing() -> None:
     stream.add(trades(10))
     with pytest.raises(DataError, match="missing 'price'"):
         stream.add(trades(10).drop("price"))
-    with pytest.raises(DataError, match="us"):
-        stream.add(trades(10).with_columns(pl.col("ts").cast(pl.Datetime("us"))))
+    with pytest.raises(DataError, match="in us, but in ns in earlier chunks"):
+        stream.add(trades(10).with_columns((pl.col("ts") // 1_000).cast(pl.Datetime("us"))))
     stream.add(trades(20).tail(10))
     assert stream.report() == tickcheck.run(trades(20), setup)
 
