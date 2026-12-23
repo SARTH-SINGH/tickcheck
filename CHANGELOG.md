@@ -77,3 +77,4 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - Add the stream to the public API
 - Add guides for pipelines, data in chunks and your own checks
 - Say how to test a check of your own
+- Sequence gaps keeps one row of each channel between chunks
