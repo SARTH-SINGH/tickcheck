@@ -37,6 +37,7 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - Check data in chunks with the same result as for the whole
 - Run a config as Dagster asset checks
 - Use the checks inside a Pandera schema for Polars
+- Find checks from other packages
 
 ### Fixed
 
@@ -70,3 +71,4 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - Add the pipeline helpers to the public API and link their guides
 - Name the kinds of lookback as in the code
 - Add the stream to the public API
+- Add guides for pipelines, data in chunks and your own checks
