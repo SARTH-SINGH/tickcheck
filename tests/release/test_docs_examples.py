@@ -251,3 +251,21 @@ def test_the_plugin_page_says_how_to_test_on_both_engines() -> None:
     # The DuckDB engine needs its extra, or the test on it fails.
     assert "tickcheck[duckdb]" in commands
     assert "pytest tickcheck/examples/custom_check_plugin" in commands.splitlines()
+
+
+@pytest.mark.parametrize(
+    ("check", "setting", "value"),
+    [
+        ("stale_quotes", "end", "2026-03-09T21:00:00Z"),
+        ("timestamp_resolution", "expected_unit", "ns"),
+    ],
+)
+def test_the_streaming_page_names_the_settings_that_keep_all_rows(
+    check: str, setting: str, value: str
+) -> None:
+    found = registry()[check]
+    lookback = found.lookback(found.Params.model_validate({setting: value}))
+
+    assert isinstance(lookback, Everything)
+    text = STREAMING.read_text(encoding="utf-8")
+    assert f"\n| `{check}` with `{setting}` | all rows |\n" in text

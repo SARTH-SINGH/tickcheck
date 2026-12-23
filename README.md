@@ -163,7 +163,9 @@ uv run python examples/coinbase_candles.py    # three days of candles from Coinb
 
 ## Limits
 
-- A run looks at a whole file or table at once. It doesn't follow a live feed.
+- `tickcheck.run` and the command line look at a whole file or table at once. For data that arrives
+  in chunks, use [`Stream`](https://broiisapro.github.io/tickcheck/guide/streaming/). tickcheck
+  doesn't connect to a live feed itself.
 - An order book has to be given as full snapshots, not as single updates.
 - A check finds what its definition says. Data that passes can still be wrong.
 - The defaults are a starting point. Try them on your own data before you act on what they find.

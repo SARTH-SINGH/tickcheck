@@ -140,3 +140,10 @@ def test_the_readme_leads_to_the_guides(guide: str) -> None:
 
     assert address in section(README, "Documentation")
     assert (ROOT / "docs" / "guide" / f"{guide}.md").is_file()
+
+
+def test_the_limits_point_to_the_stream_for_data_in_chunks() -> None:
+    limits = section(README, "Limits")
+
+    assert "`Stream`" in limits
+    assert "https://broiisapro.github.io/tickcheck/guide/streaming/" in limits

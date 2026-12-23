@@ -66,7 +66,8 @@ NOT OK: 2 failed, 1 passed
 ## What stays in memory
 
 Some checks only need a few earlier rows of each symbol. Others have to keep everything, so their
-memory grows with the data. The violations found so far are kept too.
+memory grows with the data. A setting can move a check from the first group to the second, as the
+last two lines of the table show. The violations found so far are kept too.
 
 | Check | Kept of earlier chunks |
 |---|---|
@@ -83,9 +84,11 @@ memory grows with the data. The violations found so far are kept too.
 | `duplicate_rows` | all rows |
 | `locked_book` | all rows |
 | `missing_bars` | all rows |
+| `stale_quotes` with `end` | all rows |
+| `timestamp_resolution` with `expected_unit` | all rows |
 
 All rows are kept once, however many checks need them. `stream.rows_kept` says how many rows are
-held. For a stream that never ends, leave out the checks that keep all rows, or start a new `Stream`
+held. For a stream that never ends, leave out the checks and settings that keep all rows, or start a new `Stream`
 for each day.
 
 A new `Stream` knows nothing of the one before it, so a problem across that border isn't found.
