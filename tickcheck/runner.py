@@ -5,7 +5,7 @@ differ between them.
 """
 
 from abc import ABC, abstractmethod
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -58,21 +58,21 @@ def run(
     Raises `ConfigError` or `DataError` when that isn't possible. A check that breaks on the way
     has the status `error` in the report, and the others still run.
     """
-    config = load_config(config)
-    if not config.checks:
-        raise ConfigError("the config has no checks")
-    planned = [
-        (*plan_check(name, options.params, config.kind), options.severity)
-        for name, options in config.checks.items()
-    ]
+    config, planned = plan(config)
     with open_data(data, config, backend) as opened:
         for check, params, _ in planned:
             opened.refuse_problems(check, params)
         results = tuple(judge(opened, *plan) for plan in planned)
         info = opened.info
+    return build_report(config.kind, backend, info, results)
+
+
+def build_report(
+    kind: Kind, backend: Backend, info: DataInfo, results: tuple[CheckResult, ...]
+) -> Report:
     return Report(
         tickcheck_version=__version__,
-        kind=config.kind,
+        kind=kind,
         backend=backend,
         rows=info.rows,
         symbols=info.symbols,
@@ -81,6 +81,19 @@ def run(
         results=results,
         summary=Summary.of(results),
     )
+
+
+def plan(
+    config: Config | Mapping[str, Any] | str | Path,
+) -> tuple[Config, list[tuple[AnyCheck, CheckParams, Severity]]]:
+    """The config, and its checks with their validated parameters."""
+    config = load_config(config)
+    if not config.checks:
+        raise ConfigError("the config has no checks")
+    return config, [
+        (*plan_check(name, options.params, config.kind), options.severity)
+        for name, options in config.checks.items()
+    ]
 
 
 def plan_check(name: str, params: Mapping[str, Any], kind: Kind) -> tuple[AnyCheck, CheckParams]:
@@ -100,37 +113,82 @@ def open_data(data: Data, config: Config, backend: Backend) -> Iterator["OpenDat
     """Normalize `data` for one engine, ready for any number of checks."""
     if backend == "polars":
         yield open_polars(data, config)
-    elif backend == "duckdb":
-        try:
-            import duckdb
-            import pyarrow  # type: ignore[import-untyped]  # noqa: F401 (DuckDB needs it)
-        except ImportError as error:
-            raise ConfigError(
-                "the duckdb backend needs more packages: pip install 'tickcheck[duckdb]'"
-            ) from error
-        # Without the setting, a wrong table name in SQL could match a Python variable.
-        with duckdb.connect(config={"python_enable_replacements": False}) as con:
-            info = normalize_duckdb(con, data, config, _TABLE)
-            ctx = _context(config, info)
-            if ctx.sessions is not None:
-                ctx.sessions.create_in(con)
-            yield _InDuckDB(info, ctx, con)
-    else:
+        return
+    with connect(backend) as con:
+        info = normalize_duckdb(con, data, config, _TABLE)
+        ctx = context(config, info)
+        if ctx.sessions is not None:
+            ctx.sessions.create_in(con)
+        yield _InDuckDB(info, ctx, con)
+
+
+def connect(backend: str) -> "DuckDBPyConnection":
+    if backend != "duckdb":
         raise ConfigError(f"there is no backend {backend!r}, only {', '.join(get_args(Backend))}")
+    try:
+        import duckdb
+        import pyarrow  # type: ignore[import-untyped]  # noqa: F401 (DuckDB needs it)
+    except ImportError as error:
+        raise ConfigError(
+            "the duckdb backend needs more packages: pip install 'tickcheck[duckdb]'"
+        ) from error
+    # Without the setting, a wrong table name in SQL could match a Python variable.
+    return duckdb.connect(config={"python_enable_replacements": False})
 
 
 def open_polars(data: Data, config: Config) -> "InPolars":
     """`open_data` for Polars, which has nothing to close."""
     frame, info = normalize_polars(data, config)
-    return InPolars(info, _context(config, info), frame)
+    return InPolars(info, context(config, info), frame)
 
 
-def _context(config: Config, info: DataInfo) -> Context:
+def context(config: Config, info: DataInfo) -> Context:
     sessions = None
     if config.sessions is not None:
         ends = info.first_ts_ns or 0, info.last_ts_ns or 0
         sessions = SessionTable.build(config.sessions, *ends)
     return Context(config.kind, info.ts_unit, sessions)
+
+
+class Engine:
+    """Runs checks on one normalized table after another."""
+
+    def __init__(self, backend: Backend) -> None:
+        self._con = None if backend == "polars" else connect(backend)
+        self._sessions: SessionTable | None = None
+
+    def find(self, rows: pl.DataFrame, check: AnyCheck, params: CheckParams, ctx: Context) -> Found:
+        info = DataInfo(ctx.ts_unit, rows.height, 0, None, None)
+        if self._con is None:
+            return InPolars(info, ctx, rows.lazy()).find(check, params)
+        if ctx.sessions is not None and ctx.sessions is not self._sessions:
+            ctx.sessions.create_in(self._con)
+            self._sessions = ctx.sessions
+        self._con.register(_TABLE, rows)
+        try:
+            return _InDuckDB(info, ctx, self._con).find(check, params)
+        finally:
+            self._con.unregister(_TABLE)
+
+
+def refuse_problems(check: AnyCheck, params: CheckParams, ctx: Context) -> None:
+    problem = check.problem(params, ctx)
+    if problem is not None:
+        raise ConfigError(f"checks.{check.name}: {problem}")
+
+
+def no_violations(check: AnyCheck) -> pl.DataFrame:
+    return pl.DataFrame(schema={**_ALWAYS, **check.fields})
+
+
+def in_order(violations: pl.DataFrame) -> pl.DataFrame:
+    return violations.sort(violations.columns, nulls_last=True)
+
+
+def can_judge(every: tuple[str, ...], some: tuple[str, ...]) -> pl.Expr:
+    """Whether a row has the values that `needs` and `needs_any` ask for."""
+    rule = pl.all_horizontal(pl.lit(True), *(pl.col(c).is_not_null() for c in every))
+    return rule & pl.any_horizontal(pl.col(c).is_not_null() for c in some) if some else rule
 
 
 class OpenData(ABC):
@@ -142,22 +200,21 @@ class OpenData(ABC):
 
     def refuse_problems(self, check: AnyCheck, params: CheckParams) -> None:
         """Raise `ConfigError` when the check can't work on this data."""
-        problem = check.problem(params, self.ctx)
-        if problem is not None:
-            raise ConfigError(f"checks.{check.name}: {problem}")
+        refuse_problems(check, params, self.ctx)
 
     def find(self, check: AnyCheck, params: CheckParams) -> Found:
         """The violations of one check, in a fixed order."""
         needs = check.needs(params, self.ctx), check.needs_any(params, self.ctx)
         checked = self._keep(*needs) if any(needs) else self.info.rows
-        columns = {**_ALWAYS, **check.fields}
+        nothing = no_violations(check)
+        columns = dict(nothing.schema)
         if checked == 0:
-            return Found(pl.DataFrame(schema=columns), 0)
+            return Found(nothing, 0)
         violations = self._violations(check, params, filtered=checked != self.info.rows)
         if dict(violations.schema) != columns or violations.columns != list(columns):
             got = dict(violations.schema)
             raise TypeError(f"{check.name} returned the columns {got} instead of {columns}")
-        return Found(violations.sort(list(columns), nulls_last=True), checked)
+        return Found(in_order(violations), checked)
 
     @abstractmethod
     def _keep(self, every: tuple[str, ...], some: tuple[str, ...]) -> int:
@@ -176,10 +233,7 @@ class InPolars(OpenData):
         self.frame = self._kept = frame
 
     def _keep(self, every: tuple[str, ...], some: tuple[str, ...]) -> int:
-        rule = pl.all_horizontal(pl.lit(True), *(pl.col(c).is_not_null() for c in every))
-        if some:
-            rule &= pl.any_horizontal(pl.col(c).is_not_null() for c in some)
-        self._kept = self.frame.filter(rule)
+        self._kept = self.frame.filter(can_judge(every, some))
         return int(self._kept.select(pl.len()).collect().item())
 
     def _violations(self, check: AnyCheck, params: CheckParams, filtered: bool) -> pl.DataFrame:
@@ -212,9 +266,16 @@ def judge(
     opened: OpenData, check: AnyCheck, params: CheckParams, severity: Severity
 ) -> CheckResult:
     """Run one check. If it breaks, that is its result."""
+    return result_of(lambda: opened.find(check, params), opened.info.rows, check, params, severity)
+
+
+def result_of(
+    find: Callable[[], Found], rows: int, check: AnyCheck, params: CheckParams, severity: Severity
+) -> CheckResult:
+    """The result of a check on `rows` rows, from what `find` returns or raises."""
     shown = params.model_dump(mode="json")
     try:
-        found = opened.find(check, params)
+        found = find()
         samples = tuple(
             _sample(check, row) for row in found.violations.head(MAX_SAMPLES).rows(named=True)
         )
@@ -239,7 +300,7 @@ def judge(
         severity=severity,
         params=shown,
         rows_checked=found.rows_checked,
-        rows_skipped=opened.info.rows - found.rows_checked,
+        rows_skipped=rows - found.rows_checked,
         violations=count,
         samples=samples,
     )
