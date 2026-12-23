@@ -40,6 +40,8 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - Ship the py.typed marker so type checkers use the annotations
 - Keep running when a time is outside the exchange's calendar
 - Ignore empty lines at the end of a CSV file
+- Find the same outliers on both engines near the largest float
+- Write lengths of time in seconds, and keep rows and symbols on one line
 
 ### Documentation
 
@@ -56,3 +58,5 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - List the checks in the README and show the command line
 - Say that skipped checks don't change the exit code
 - Publish precision and recall for every check
+- Say what a day of real data showed about two checks
+- Get a newcomer to a first report, and say what versions may change
