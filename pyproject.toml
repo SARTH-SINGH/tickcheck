@@ -43,6 +43,12 @@ duckdb = [
     "duckdb>=2,<3",
     "pyarrow>=18",
 ]
+dagster = [
+    "dagster>=1.13,<2",
+]
+pandera = [
+    "pandera[polars]>=0.34,<1",
+]
 docs = [
     "mkdocs-material>=9.7",
     "mkdocs>=1.6,<2",
