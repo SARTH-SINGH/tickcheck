@@ -14,8 +14,12 @@ written definition, reports the rows that break it, and is meant to give the sam
 tickcheck needs Python 3.11 or newer. Until the first release, install it from GitHub:
 
 ```bash
+python3 -m venv .venv
+source .venv/bin/activate
 pip install "git+https://github.com/broiisapro/tickcheck"
 ```
+
+On Windows, the second line is `.venv\Scripts\activate`.
 
 To run checks on DuckDB as well, install the extra:
 
