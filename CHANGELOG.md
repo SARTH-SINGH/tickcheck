@@ -54,3 +54,5 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - Add a page on the command line, reports and tests
 - Say more exactly what a gap and a coarse time are
 - List the checks in the README and show the command line
+- Say that skipped checks don't change the exit code
+- Publish precision and recall for every check
