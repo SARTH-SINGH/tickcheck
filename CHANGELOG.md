@@ -34,6 +34,8 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - Find times in the wrong unit or with lost precision
 - Find trades far away from the ones before them
 - Run every check in the example configs
+- Run a config as Dagster asset checks
+- Use the checks inside a Pandera schema for Polars
 
 ### Fixed
 
@@ -42,6 +44,7 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - Ignore empty lines at the end of a CSV file
 - Find the same outliers on both engines near the largest float
 - Write lengths of time in seconds, and keep rows and symbols on one line
+- Write long lengths of time in days, hours and minutes
 
 ### Documentation
 
@@ -60,4 +63,5 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - Publish precision and recall for every check
 - Say what a day of real data showed about two checks
 - Get a newcomer to a first report, and say what versions may change
+- Say where outlier_prints can differ between the engines
 - Run the tests in parallel
