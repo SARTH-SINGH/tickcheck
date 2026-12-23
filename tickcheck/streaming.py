@@ -13,7 +13,7 @@ from typing import Any
 
 import polars as pl
 
-from tickcheck.checks.base import AnyCheck, Context, Everything, Keys, Rows
+from tickcheck.checks.base import AnyCheck, Context, Everything, Keys, Lookback, Rows
 from tickcheck.config import Config
 from tickcheck.model import COLUMNS, Backend, DataError, Kind, Severity
 from tickcheck.normalize import Data, DataInfo, normalize_polars
@@ -162,7 +162,17 @@ class _Progress:
     error: Exception | None = None
 
     def __post_init__(self) -> None:
-        self.lookback = self.check.lookback(self.params)
+        self.lookback: Lookback = Rows(0)
+        try:
+            lookback = self.check.lookback(self.params)
+            if not isinstance(lookback, Rows | Keys | Everything):
+                raise TypeError(
+                    f"the lookback of {self.check.name} is {lookback!r}, "
+                    "not Rows, Keys or Everything"
+                )
+            self.lookback = lookback
+        except Exception as error:  # It becomes the result of this check.
+            self.error = error
 
     @property
     def needs_history(self) -> bool:
