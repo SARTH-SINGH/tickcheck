@@ -1,7 +1,15 @@
-# The checks to run on bars. Each one is on the list at
+# Every check for bars, with its defaults. What each one looks for:
 # https://broiisapro.github.io/tickcheck/checks/
+#
+# The hours are those of US stocks. Name your exchange's calendar here, or 24/7 for a market that
+# never closes.
 kind: bars
+sessions: XNYS
 checks:
   nonpositive_values:
+  timestamp_resolution:
+  monotonic_timestamps:
+  duplicate_rows:
   ohlc_consistency:
+  missing_bars:
   price_jump:

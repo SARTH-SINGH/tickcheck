@@ -9,6 +9,9 @@ import pytest
 from local_server import EXAMPLES, Server, answer, load, serving
 
 import tickcheck
+from tickcheck.checks import registry
+from tickcheck.model import Kind
+from tickcheck.synth.base import generate
 
 TRADES = """exchange,symbol,timestamp,local_timestamp,id,side,price,amount
 coinbase,BTC-USD,1796083200000000,1796083200100000,1,buy,47000.5,0.25
@@ -18,6 +21,7 @@ QUOTES = """exchange,symbol,timestamp,local_timestamp,ask_amount,ask_price,bid_p
 coinbase,BTC-USD,1796083200000000,1796083200100000,1.5,47001,47000,2
 coinbase,BTC-USD,1796083201000000,1796083201100000,1.5,47002,47000,0
 """
+KINDS = ("trades", "quotes", "bars")
 TARDIS_ARGS = ["--exchange", "coinbase", "--symbol", "BTC-USD", "--date", "2026-12-01"]
 # 2026-12-01T00:00:00Z and the minute after it, newest first as the service sends them.
 CANDLES = [[1796083260, 90, 120, 100, 110, 2.5], [1796083200, 95, 105, 100, 100, 1.5]]
@@ -166,11 +170,68 @@ def test_an_argument_that_cannot_work(
     assert reason in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("kind", ["trades", "quotes", "bars"])
-def test_the_example_configs_load(kind: str) -> None:
+@pytest.mark.parametrize("kind", KINDS)
+def test_an_example_config_runs_every_check_for_its_kind(kind: str) -> None:
     config = tickcheck.load_config(EXAMPLES / f"{kind}_checks.yaml")
 
     assert config.kind == kind
-    assert config.checks
+    # Not those of plugins, which someone may have installed.
+    ours = {
+        name
+        for name, check in registry().items()
+        if type(check).__module__.startswith("tickcheck.") and kind in check.kinds
+    }
+    assert set(config.checks) == ours
     # They name tickcheck's own columns, so they also fit data that `tickcheck.synth` makes.
     assert not config.columns
+
+
+@pytest.mark.parametrize("kind", KINDS)
+def test_an_example_config_fits_generated_data(kind: Kind) -> None:
+    config = EXAMPLES / f"{kind}_checks.yaml"
+    clean, _ = generate(kind, 20_000, 3, ())
+    broken, labels = generate(kind, 20_000, 3, "all")
+
+    assert tickcheck.run(clean, config).summary.violations == 0
+    found = {r.check: r.violations for r in tickcheck.run(broken, config).results}
+    assert found == {name: len(labels.checks.get(name, ())) for name in found}
+
+
+@pytest.mark.parametrize(
+    ("fixture", "script", "path", "body", "args"),
+    [
+        (
+            "tardis",
+            "tardis_sample",
+            "/coinbase/trades/2026/12/01/BTC-USD.csv.gz",
+            gzip.compress(TRADES.encode()),
+            TARDIS_ARGS,
+        ),
+        (
+            "coinbase",
+            "coinbase_candles",
+            "/products/BTC-USD/candles",
+            json.dumps(CANDLES).encode(),
+            CANDLE_ARGS,
+        ),
+    ],
+    ids=["tardis", "coinbase"],
+)
+def test_the_crypto_examples_take_the_market_to_be_open_all_the_time(
+    request: pytest.FixtureRequest,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    fixture: str,
+    script: str,
+    path: str,
+    body: bytes,
+    args: list[str],
+) -> None:
+    request.getfixturevalue(fixture).answers[path] = answer(body)
+
+    assert load(script).main([*args, "--out", str(tmp_path / "report.html")]) == 0
+
+    printed = capsys.readouterr().out
+    assert "out_of_session" not in printed
+    assert "monotonic_timestamps" in printed
+    assert "ERROR" not in printed
