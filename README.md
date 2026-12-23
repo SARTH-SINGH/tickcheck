@@ -153,6 +153,8 @@ uv run python examples/coinbase_candles.py    # three days of candles from Coinb
 - [Checks](https://broiisapro.github.io/tickcheck/checks/), each with its definition and limits
 - [Configuration](https://broiisapro.github.io/tickcheck/guide/configuration/)
 - [Command line, reports and tests](https://broiisapro.github.io/tickcheck/guide/reports/)
+- [In Dagster](https://broiisapro.github.io/tickcheck/integrations/dagster/) and
+  [in Pandera](https://broiisapro.github.io/tickcheck/integrations/pandera/)
 - [Architecture](https://broiisapro.github.io/tickcheck/architecture/)
 - [Public API and versions](https://broiisapro.github.io/tickcheck/api/)
 

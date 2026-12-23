@@ -77,3 +77,6 @@ as JSON.
 Instead of a DataFrame you can pass the path of a Parquet or CSV file. See
 [Configuration](guide/configuration.md) for the data tickcheck reads and every setting, and
 [Command line and reports](guide/reports.md) to check files without writing Python.
+
+If you use [Dagster](integrations/dagster.md) or [Pandera](integrations/pandera.md), the same config
+works there.
