@@ -60,3 +60,4 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - Publish precision and recall for every check
 - Say what a day of real data showed about two checks
 - Get a newcomer to a first report, and say what versions may change
+- Run the tests in parallel

@@ -57,6 +57,36 @@ jobs:
       - name: Check that the tag and the package version agree
         if: startsWith(github.ref, 'refs/tags/')
         run: test -f "dist/tickcheck-${GITHUB_REF_NAME#v}-py3-none-any.whl"
+      # An extra that installs a library no code imports, or that no page tells anyone about,
+      # is a promise the release would not keep. `docs` is for building the documentation.
+      - name: Check that every extra in the package is used and documented
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          python3 - <<'EOF'
+          import glob
+          import re
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          (path,) = glob.glob("dist/*.whl")
+          with zipfile.ZipFile(path) as wheel:
+              (metadata,) = [n for n in wheel.namelist() if n.endswith(".dist-info/METADATA")]
+              offered = re.findall(r"^Provides-Extra: (\S+)", wheel.read(metadata).decode(), re.M)
+              code = "".join(wheel.read(n).decode() for n in wheel.namelist() if n.endswith(".py"))
+          pages = [Path("README.md"), *Path("docs").rglob("*.md")]
+          text = "".join(page.read_text(encoding="utf-8") for page in pages)
+
+          broken = 0
+          for extra in sorted(set(offered) - {"docs"}):
+              if not re.search(rf"^\s*(import|from) {extra}\b", code, re.M):
+                  print(f"tickcheck[{extra}] is offered, but no module in the package imports {extra}")
+                  broken = 1
+              if f"tickcheck[{extra}]" not in text:
+                  print(f"tickcheck[{extra}] is offered, but no page mentions it")
+                  broken = 1
+          sys.exit(broken)
+          EOF
       - name: Install the wheel in a clean environment and import it
         run: |
           uv venv "$RUNNER_TEMP/clean"
