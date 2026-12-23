@@ -81,8 +81,10 @@ def run_command(
         report = run(data, config, backend=backend)
         typer.echo(report.to_text(), nl=False)
         if json_out is not None:
+            json_out.parent.mkdir(parents=True, exist_ok=True)
             json_out.write_text(report.to_json(), encoding="utf-8")
         if html_out is not None:
+            html_out.parent.mkdir(parents=True, exist_ok=True)
             html_out.write_text(report.to_html(), encoding="utf-8")
     raise typer.Exit(report.exit_code)
 

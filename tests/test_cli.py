@@ -64,8 +64,8 @@ def test_a_warning_alone_exits_with_0() -> None:
         (["-c", "c.yaml", "--backend", "spark", "fine.csv"], "spark"),
         (["-c", "c.yaml"], "data"),
         (["fine.csv"], "--config"),
-        (["-c", "c.yaml", "fine.csv", "--json", "no/folder/r.json"], "no/folder/r.json"),
-        (["-c", "c.yaml", "fine.csv", "--html", "no/folder/r.html"], "no/folder/r.html"),
+        (["-c", "c.yaml", "fine.csv", "--json", "fine.csv/r.json"], "fine.csv/r.json"),
+        (["-c", "c.yaml", "fine.csv", "--html", "fine.csv/r.html"], "fine.csv/r.html"),
     ],
 )
 def test_exit_code_2_for_everything_that_can_not_be_used(
@@ -93,6 +93,19 @@ def test_written_reports() -> None:
     assert tickcheck.read_report("r.json") == report
     assert Path("r.html").read_text(encoding="utf-8") == report.to_html()
     assert result.stdout == report.to_text()
+
+
+@pytest.mark.usefixtures("folder")
+def test_written_reports_create_missing_folders() -> None:
+    json_path = Path("reports/nested/r.json")
+    html_path = Path("pages/nested/r.html")
+    result = call(
+        "run", "-c", "c.yaml", "fine.csv", "--json", str(json_path), "--html", str(html_path)
+    )
+    assert (result.exit_code, result.stderr) == (0, "")
+    report = tickcheck.run("fine.csv", "c.yaml")
+    assert tickcheck.read_report(json_path) == report
+    assert html_path.read_text(encoding="utf-8") == report.to_html()
 
 
 @pytest.mark.parametrize("name", registry())
