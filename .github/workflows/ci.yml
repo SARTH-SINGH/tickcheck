@@ -163,11 +163,25 @@ jobs:
           clean/bin/tickcheck run --config config.yaml --html report.html data.csv
           grep -q '<h1 class="pass">OK</h1>' report.html
 
+  fresh-clone:
+    # Everything version 1 promises, on a million rows of each kind.
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+      - run: uv run --no-project python scripts/verify_phase1.py
+
   required:
     # The one check that merging depends on. It always runs, because GitHub counts a skipped
     # required check as passed. On a draft the other jobs are skipped, so this one fails.
     if: ${{ always() }}
-    needs: [lint, types, tests, tests-lowest, parity, docs-build, package]
+    needs: [lint, types, tests, tests-lowest, parity, docs-build, package, fresh-clone]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

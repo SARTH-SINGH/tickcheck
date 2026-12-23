@@ -75,4 +75,5 @@ def test_the_hook_is_not_published(copy: Path) -> None:
     build(copy)
 
     assert not (copy / "site" / "_hooks.py").exists()
+    assert not (copy / "site" / "_scores.py").exists()
     assert not list((copy / "site").rglob("*.pyc"))

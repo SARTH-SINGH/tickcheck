@@ -16,7 +16,7 @@ from tickcheck.checks.base import Check, Context, Rows
 from tickcheck.cli import app
 from tickcheck.config import Config, load_config
 from tickcheck.model import KINDS, ConfigError, DataError, Kind
-from tickcheck.params import CheckParams, Duration
+from tickcheck.params import CheckParams, Duration, parse_duration
 from tickcheck.profile import LIMITS, Suggestion, limit, suggest
 from tickcheck.runner import open_polars
 from tickcheck.synth import generate
@@ -161,8 +161,7 @@ def test_lengths_of_time_are_written_as_such(monkeypatch: pytest.MonkeyPatch) ->
     data, _ = generate("quotes", 5000)
     got = suggest_with(monkeypatch, data, "quotes", Fake("stale_quotes", StaleParams))
     written = yaml.safe_load(got.to_yaml())["checks"]["stale_quotes"]["params"]["max_gap"]
-    assert written.endswith("ms")
-    assert 5000 < int(written[:-2]) < 15_000
+    assert 5 * SECOND < parse_duration(written) < 15 * SECOND
 
 
 @pytest.mark.parametrize("rows", [0, 999])

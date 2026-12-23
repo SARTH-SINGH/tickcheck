@@ -33,9 +33,34 @@ with an exit code that a script can act on:
 
 | Exit code | Meaning |
 |---|---|
-| 0 | The data is fine |
+| 0 | No check of severity `error` failed, and every check could finish. Checks may have been skipped |
 | 1 | A check of severity `error` failed, or a check could not finish |
 | 2 | The config or the data can't be used |
+
+## Skipped checks
+
+A check is `skipped` when it could judge none of the rows: the data has no rows, a column the check
+needs is empty or left out, such as `seq` for `sequence_gaps`, or there is nothing to compare with.
+**Skipped is not passed, but it doesn't change the exit code.** A run in which every check was
+skipped still ends in `OK` and exits with 0. Given a file with a header and nothing else:
+
+```csv
+ts,symbol,price,size
+```
+
+the command ends in `OK: 1 skipped`, and with seven checks it would end in `OK: 7 skipped`:
+
+```console
+$ tickcheck run --config checks.yaml empty.csv
+trades, 0 rows, 0 symbols
+skipped  nonpositive_values  none of 0 rows could be judged
+OK: 1 skipped
+```
+
+If an empty or unusable file should stop your pipeline, look at the report as well as the exit code:
+`summary.skipped` in the JSON report counts the skipped checks, and `rows` the rows.
+
+## Options
 
 `--backend duckdb` runs the checks on DuckDB. `--html report.html` also writes the report as a page,
 and `--json report.json` as JSON.
