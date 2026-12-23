@@ -6,9 +6,9 @@ from typing import TYPE_CHECKING, Final
 import polars as pl
 from pydantic import Field
 
-from tickcheck.checks.base import Check, Context, Rows
+from tickcheck.checks.base import Check, Context, Everything, Rows
 from tickcheck.model import ConfigError, Scalar
-from tickcheck.params import CheckParams, Duration, Moment, parse_duration
+from tickcheck.params import CheckParams, Duration, Moment, format_duration, parse_duration
 
 if TYPE_CHECKING:
     from duckdb import DuckDBPyConnection, DuckDBPyRelation
@@ -51,8 +51,9 @@ class StaleQuotes(Check[StaleParams]):
             return f"end: {error}"
         return None
 
-    def lookback(self, params: StaleParams) -> Rows:
-        return Rows(1)
+    def lookback(self, params: StaleParams) -> Rows | Everything:
+        # Which quote is the last of its symbol is only known at the end.
+        return Rows(1) if params.end is None else Everything()
 
     def polars(self, data: pl.LazyFrame, params: StaleParams, ctx: Context) -> pl.LazyFrame:
         # 128 bits, because without sessions broken times can be further apart than 64 bits hold.
@@ -106,7 +107,7 @@ class StaleQuotes(Check[StaleParams]):
         """)
 
     def describe(self, violation: Mapping[str, Scalar]) -> str:
-        length = f"{int(violation['gap_ns'] or 0) / 10**9:.10g} s of open market"
+        length = f"{format_duration(int(violation['gap_ns'] or 0))} of open market"
         if violation["at_end"]:
             return f"no quote after this one in {length}"
         return f"{length} since the previous quote"

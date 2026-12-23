@@ -56,7 +56,7 @@ for sample in result.samples:
 
 ```text
 fail 1
-2 ACME 300 s of open market since the previous quote
+2 ACME 5m of open market since the previous quote
 ```
 
 The weekend before the second quote is fine: only 15 seconds of it were open market.
