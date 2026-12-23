@@ -2,6 +2,7 @@
 
 import re
 from datetime import date
+from itertools import pairwise
 from typing import Annotated, Final
 
 import polars as pl
@@ -19,7 +20,9 @@ _NS_PER: Final[dict[str, int]] = {
     "us": 10**3,
     "ns": 1,
 }
-_LENGTH = re.compile(r"(\d+)(?:\.(\d+))?\s*([a-z]+)")
+_UNITS: Final = tuple(_NS_PER)
+_PART = r"(\d+)(?:\.(\d+))?\s*([a-z]+)"
+_LENGTH = re.compile(rf"{_PART}(?:\s*{_PART})*")
 
 
 class CheckParams(BaseModel):
@@ -29,33 +32,50 @@ class CheckParams(BaseModel):
 
 
 def parse_duration(value: object) -> int:
-    """`5s`, `1.5h` or `250ms` in nanoseconds. A bare number is refused: its unit is unknown."""
-    found = _LENGTH.fullmatch(value.strip()) if isinstance(value, str) else None
-    if found is None or found[3] not in _NS_PER:
-        units = ", ".join(_NS_PER)
-        raise ValueError(f"{value!r} is not a length of time such as 5s. Units: {units}")
-    whole, decimals, unit = found[1], found[2] or "", found[3]
-    ns, rest = divmod(int(whole + decimals) * _NS_PER[unit], int(10 ** len(decimals)))
-    if rest or ns >= 2**63:
+    """`5s`, `1.5h` or `2m 30s` in nanoseconds. A bare number is refused: its unit is unknown.
+
+    Several units go from long to short, and only the last number may have decimals.
+    """
+    text = value.strip() if isinstance(value, str) else ""
+    parts = re.findall(_PART, text) if _LENGTH.fullmatch(text) else []
+    places = [_UNITS.index(unit) for _, _, unit in parts if unit in _UNITS]
+    if (
+        not parts
+        or len(places) != len(parts)
+        or any(later <= earlier for earlier, later in pairwise(places))
+        or any(decimals for _, decimals, _ in parts[:-1])
+    ):
+        units = ", ".join(_UNITS)
+        raise ValueError(f"{value!r} is not a length of time such as 5s or 2m 30s. Units: {units}")
+    total, rest = 0, 0
+    for whole, decimals, unit in parts:
+        ns, rest = divmod(int(whole + decimals) * _NS_PER[unit], int(10 ** len(decimals)))
+        total += ns
+    if rest or total >= 2**63:
         raise ValueError(f"{value!r} is not a whole number of nanoseconds below 2^63")
-    return ns
+    return total
 
 
 def format_duration(ns: int) -> str:
     """Text that people can read and `parse_duration` turns back into exactly `ns`.
 
-    Whole days, hours and minutes are written as such: `2h`. Anything else is in the largest of
-    the smaller units: `2.427947s`.
+    From a minute on it is split into days, hours, minutes and seconds: `2m 18.5s`. Anything
+    shorter is in the largest unit that fits: `2.427947s` or `1.5ms`.
     """
     if ns == 0:
         return "0s"
+    parts = []
     for unit in ("d", "h", "m"):
-        if ns % _NS_PER[unit] == 0:
-            return f"{ns // _NS_PER[unit]}{unit}"
-    unit = next(unit for unit in ("s", "ms", "us", "ns") if ns >= _NS_PER[unit])
-    whole, rest = divmod(ns, _NS_PER[unit])
-    decimals = str(rest).zfill(len(str(_NS_PER[unit])) - 1).rstrip("0")
-    return f"{whole}.{decimals}{unit}" if decimals else f"{whole}{unit}"
+        count, ns = divmod(ns, _NS_PER[unit])
+        if count:
+            parts.append(f"{count}{unit}")
+    if ns:
+        fits = (unit for unit in ("s", "ms", "us", "ns") if ns >= _NS_PER[unit])
+        unit = "s" if parts else next(fits)
+        whole, rest = divmod(ns, _NS_PER[unit])
+        decimals = str(rest).zfill(len(str(_NS_PER[unit])) - 1).rstrip("0")
+        parts.append(f"{whole}.{decimals}{unit}" if decimals else f"{whole}{unit}")
+    return " ".join(parts)
 
 
 def parse_moment(value: object) -> int:

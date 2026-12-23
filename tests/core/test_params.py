@@ -32,13 +32,23 @@ class Example(CheckParams):
         ("0.000000001s", 1),
         ("1d", 86_400 * 10**9),
         ("0s", 0),
+        ("1m 30s", 90 * 10**9),
+        ("1h30m", 5400 * 10**9),
+        ("2d 1.5h", 178_200 * 10**9),
+        ("1s 5ms", 1_005_000_000),
     ],
 )
 def test_lengths(text: str, ns: int) -> None:
     assert parse_duration(text) == ns
 
 
-@pytest.mark.parametrize("bad", ["5", 5, 5.0, "-5s", "5 parsecs", "0.1ns", "999999999d", None, ""])
+@pytest.mark.parametrize(
+    "bad",
+    [
+        *("5", 5, 5.0, "-5s", "5 parsecs", "0.1ns", "999999999d", None, "", " "),
+        *("30s 1m", "1m 1m", "1.5h 30m", "1h 30", "1h, 30m", "106751d 86400s"),
+    ],
+)
 def test_unclear_lengths_are_refused(bad: Any) -> None:
     with pytest.raises(ValueError, match="is not"):
         parse_duration(bad)
@@ -55,7 +65,11 @@ def test_length_text_is_exact(ns: int) -> None:
         (0, "0s"),
         (2_427_947_000, "2.427947s"),
         (2_000_000_001, "2.000000001s"),
-        (90 * 10**9, "90s"),
+        (59_999_000_000, "59.999s"),
+        (90 * 10**9, "1m 30s"),
+        (138_092_814_200, "2m 18.0928142s"),
+        (1_772_565_892_080_376_692, "20515d 19h 24m 52.080376692s"),
+        (86_400 * 10**9 + 1, "1d 0.000000001s"),
         (120 * 10**9, "2m"),
         (7200 * 10**9, "2h"),
         (3 * 86_400 * 10**9, "3d"),
@@ -83,9 +97,9 @@ def test_unclear_moments_are_refused(bad: Any) -> None:
 
 
 def test_params_go_through_json_and_back() -> None:
-    params = Example.model_validate({"gap": "90s", "until": "2026-03-08T14:30:00.123456789Z"})
+    params = Example.model_validate({"gap": "1m 30s", "until": "2026-03-08T14:30:00.123456789Z"})
     shown = params.model_dump(mode="json")
-    assert shown == {"gap": "90s", "until": "2026-03-08T14:30:00.123456789Z"}
+    assert shown == {"gap": "1m 30s", "until": "2026-03-08T14:30:00.123456789Z"}
     assert Example.model_validate(shown) == params
     assert Example().gap == 5 * 10**9
     with pytest.raises(ValidationError):
