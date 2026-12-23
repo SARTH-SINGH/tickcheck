@@ -99,10 +99,11 @@ def run_python(folder: Path, *arguments: str) -> subprocess.CompletedProcess[str
 
 @pytest.fixture
 def example_files(tmp_path: Path) -> Path:
-    """The data and the config that the page about reports starts with."""
-    (config,), (data,) = blocks(REPORTS, "yaml"), blocks(REPORTS, "csv")
+    """The data and the config that the page about reports uses."""
+    (config,), (data, empty) = blocks(REPORTS, "yaml"), blocks(REPORTS, "csv")
     (tmp_path / "checks.yaml").write_text(config, encoding="utf-8")
     (tmp_path / "trades.csv").write_text(data, encoding="utf-8")
+    (tmp_path / "empty.csv").write_text(empty, encoding="utf-8")
     return tmp_path
 
 
@@ -134,7 +135,7 @@ def test_the_pytest_example_fails_on_the_bad_data(example_files: Path) -> None:
 
 
 def test_the_readme_lists_the_checks_there_are() -> None:
-    text = README.read_text(encoding="utf-8")
+    text = README.read_text(encoding="utf-8").split("## Checks\n")[1].split("\n## ")[0]
     listed = dict(re.findall(r"^\| `(\w+)` \| .+? \| (.+?) \|$", text, re.MULTILINE))
     # Not those of plugins, which someone may have installed.
     ours = {
@@ -146,3 +147,13 @@ def test_the_readme_lists_the_checks_there_are() -> None:
     for name, check in ours.items():
         kinds = "all" if len(check.kinds) == len(KINDS) else ", ".join(sorted(check.kinds))
         assert listed[name] == kinds, name
+
+
+def test_a_run_that_only_skipped_exits_with_0(example_files: Path) -> None:
+    run = "from tickcheck.cli import app; app()"
+
+    done = run_python(example_files, "-c", run, "run", "--config", "checks.yaml", "empty.csv")
+
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.endswith("OK: 1 skipped\n")
+    assert "`OK: 1 skipped`" in REPORTS.read_text(encoding="utf-8")
