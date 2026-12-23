@@ -1,6 +1,9 @@
 """What must stay true about the workflows that publish something."""
 
 import re
+import shutil
+import subprocess
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -9,6 +12,7 @@ import yaml
 
 ROOT = Path(__file__).parents[2]
 PUBLISHING = ("release.yml", "docs.yml")
+EXTRAS_STEP = "Check that every extra in the package is used and documented"
 
 
 def load(name: str) -> dict[Any, Any]:
@@ -93,3 +97,68 @@ def test_a_release_without_a_description_is_refused() -> None:
     # `--strict` turns twine's warning about a missing description into a failure.
     commands = [step.get("run", "") for step in load("release.yml")["jobs"]["build"]["steps"]]
     assert "uvx twine@7.0.0 check --strict dist/*" in commands
+
+
+def extras_step() -> dict[str, Any]:
+    (step,) = [s for s in steps("release.yml") if s.get("name") == EXTRAS_STEP]
+    return step
+
+
+def run_extras_step(
+    folder: Path, extras: list[str], code: str = "import duckdb\n    import dagster\n"
+) -> subprocess.CompletedProcess[str]:
+    """Run the step's script on a wheel that offers these extras, next to these docs."""
+    metadata = "Name: tickcheck\n" + "".join(f"Provides-Extra: {extra}\n" for extra in extras)
+    (folder / "dist").mkdir(exist_ok=True)
+    with zipfile.ZipFile(folder / "dist" / "tickcheck-1.0.0-py3-none-any.whl", "w") as wheel:
+        wheel.writestr("tickcheck-1.0.0.dist-info/METADATA", metadata)
+        wheel.writestr("tickcheck/used.py", code)
+    bash = shutil.which("bash")
+    assert bash
+    return subprocess.run(
+        [bash, "-eo", "pipefail", "-c", extras_step()["run"]],
+        cwd=folder,
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=False,
+    )
+
+
+def test_a_release_with_an_extra_no_page_mentions_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "docs").mkdir()
+    (tmp_path / "README.md").write_text('pip install "tickcheck[duckdb]"\n', encoding="utf-8")
+
+    done = run_extras_step(tmp_path, ["dagster", "docs", "duckdb"])
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "tickcheck[dagster]" in done.stdout
+    assert "tickcheck[duckdb]" not in done.stdout
+
+
+def test_a_release_whose_extras_are_all_documented_goes_on(tmp_path: Path) -> None:
+    (tmp_path / "docs" / "integrations").mkdir(parents=True)
+    (tmp_path / "README.md").write_text('pip install "tickcheck[duckdb]"\n', encoding="utf-8")
+    page = tmp_path / "docs" / "integrations" / "dagster.md"
+    page.write_text('pip install "tickcheck[dagster]"\n', encoding="utf-8")
+
+    # `docs` builds the documentation, so no page has to offer it to users.
+    done = run_extras_step(tmp_path, ["dagster", "docs", "duckdb"])
+
+    assert done.returncode == 0, done.stdout + done.stderr
+
+
+def test_a_release_with_an_extra_no_code_imports_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "docs").mkdir()
+    readme = 'pip install "tickcheck[duckdb]"\npip install "tickcheck[dagster]"\n'
+    (tmp_path / "README.md").write_text(readme, encoding="utf-8")
+
+    done = run_extras_step(tmp_path, ["dagster", "duckdb"], code="import duckdb\n# dagster\n")
+
+    assert done.returncode == 1, done.stdout + done.stderr
+    assert "no module in the package imports dagster" in done.stdout
+    assert "imports duckdb" not in done.stdout
+
+
+def test_the_extras_are_looked_at_when_a_version_is_tagged() -> None:
+    assert extras_step()["if"] == "startsWith(github.ref, 'refs/tags/')"
