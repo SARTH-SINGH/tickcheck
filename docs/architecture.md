@@ -32,6 +32,7 @@ suite holds it to that.
 | `tickcheck/params.py` | Parameter types that checks share, such as lengths of time |
 | `tickcheck/checks/` | One module for each check, with both engines side by side |
 | `tickcheck/runner.py` | Runs the checks and turns their violations into results |
+| `tickcheck/streaming.py` | Runs the checks on data that arrives in chunks |
 | `tickcheck/report.py` | The report, and its JSON and text forms |
 | `tickcheck/html.py` | The report as one HTML page, from `tickcheck/templates/` |
 | `tickcheck/profile.py` | Suggests a config, with limits measured from the data |
@@ -66,8 +67,7 @@ the registry finds it from there. It has:
 - `needs` and `needs_any`: the columns without which it can't judge a row
 - `polars` and `duckdb`: the rule, once for each engine
 - `fields` and `describe`: what a violation says besides its row, and how it reads as a sentence
-- `lookback`: how many earlier rows decide about a row. Rules never look at later ones, so that data
-  can be checked while it arrives
+- `lookback`: which other rows decide about a row, so that data can be checked in chunks
 - `problem`: why its parameters don't fit the data, if they don't
 
 The two engines return only violations: `row`, `symbol`, `ts_ns` and the check's own `fields`.
@@ -93,12 +93,33 @@ Sessions are known from 1900 to 2100, or for as much of that as the exchange's c
 Tokyo's, for example, starts in 1997. At any other time the market counts as closed. One broken
 time in the data therefore doesn't end the run, and the other checks still give their results.
 
+## Data in chunks
+
+`Stream` in `tickcheck/streaming.py` takes data in chunks. After any number of them, its report is
+the one `run` gives for all of them in one piece. No check has code for that. It names the rows it
+needs in `lookback`, and gets them together with the new ones:
+
+| `lookback` | What decides about a row | What is kept |
+|---|---|---|
+| `Rows(n)` | The `n` rows before it of its symbol, or of its group with `by` | Those rows |
+| `Keys(columns)` | All rows with the same values in these columns | All data |
+| `Everything()` | The data as a whole, so the check runs when the report is made | All data |
+
+With `Keys`, a new row can also change what was found in an earlier one. A snapshot of an order book
+may start in one chunk and end in the next, for example. So the findings of all rows that share a
+key with a new row are replaced.
+
+The kept rows are Polars tables for both engines, so there is one way of keeping them and not two.
+
 ## How equality is tested
 
 - `tests/test_parity.py` runs every check on messy fixed data and on generated tables, with both
   engines, and compares the results exactly.
 - It also fails when a check never finds anything in that data. Two empty tables are equal too, so
   equality alone would prove nothing.
+
+- `tests/test_streaming_equivalence.py` cuts data into chunks and compares the report with the one
+  for the whole, for every check. It also makes each `lookback` too small and expects a difference.
 
 ## How precision and recall are measured
 

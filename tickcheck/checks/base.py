@@ -33,21 +33,26 @@ class Context:
 
 @dataclass(frozen=True)
 class Rows:
-    """A row is judged by looking at this many earlier rows of the same symbol."""
+    """A row is judged by looking at this many earlier rows with the same values in `by`."""
 
     count: int
+    by: tuple[str, ...] = ("symbol",)
 
 
 @dataclass(frozen=True)
 class Keys:
-    """A row is judged by looking at the earlier rows with the same values in these columns."""
+    """A row is judged by looking at all other rows with the same values in these columns.
+
+    All earlier rows have to be kept for that, so use `Rows` where a fixed number is enough.
+    """
 
     columns: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class Everything:
-    """The rule is about the data as a whole."""
+    """The rule is about the data as a whole. Only such a check may find something that has no
+    `row`."""
 
 
 Lookback: TypeAlias = Rows | Keys | Everything
@@ -88,7 +93,7 @@ class Check(ABC, Generic[P]):
 
     @abstractmethod
     def lookback(self, params: P) -> Lookback:
-        """Which earlier rows decide about a row. Rules never look at later ones."""
+        """Which other rows decide about a row. Data that arrives in chunks relies on it."""
 
     @abstractmethod
     def polars(self, data: pl.LazyFrame, params: P, ctx: Context) -> pl.LazyFrame:

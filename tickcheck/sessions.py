@@ -28,7 +28,7 @@ SESSIONS_TABLE: Final = "tickcheck_sessions"
 
 _DAY = NS_PER_UNIT["d"]
 _WEEKDAYS: Final[tuple[Weekday, ...]] = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
-# Enough that every time in the data has a session before it, even after the longest holidays.
+# Enough that times in the data have a session before them, even after the longest holidays.
 _BEFORE, _AFTER = timedelta(days=21), timedelta(days=35)
 # All of what 64 bits can hold would be 585 years, and the open time of a market that never
 # closes would no longer fit.
@@ -53,14 +53,17 @@ class SessionTable:
     def build(
         cls, config: CalendarSessions | CustomSessions, first_ns: int, last_ns: int
     ) -> "SessionTable":
-        """The sessions around data whose earliest and latest times are these."""
+        """The sessions around data whose earliest and latest times are these.
+
+        What it says about a time in the data doesn't depend on the other times: there is a session
+        before each one, unless the market never opened before it.
+        """
         start = _date(first_ns) - _BEFORE
         end = _date(last_ns) + _AFTER
         known = max(start, _EARLIEST), min(end, _LATEST)
-        if isinstance(config, CalendarSessions):
-            bounds = _from_calendar(config.calendar, *known)
-        else:
-            bounds = _from_hours(config, *known)
+        bounds = _bounds(config, *known)
+        if known[0] > _EARLIEST and not any(opened <= first_ns for opened, _ in bounds):
+            bounds = _bounds(config, _EARLIEST, known[1])
         return cls.of(bounds, _midnight(start), _midnight(end))
 
     @classmethod
@@ -112,7 +115,9 @@ class SessionTable:
         """Make the table `join_sql` reads."""
         con.register("_sessions_input", self.frame)
         try:
-            con.execute(f"CREATE TABLE {SESSIONS_TABLE} AS SELECT * FROM _sessions_input")
+            con.execute(
+                f"CREATE OR REPLACE TABLE {SESSIONS_TABLE} AS SELECT * FROM _sessions_input"
+            )
         finally:
             con.unregister("_sessions_input")
 
@@ -137,6 +142,14 @@ class SessionTable:
 def _last_opened(opens: pl.Series, times: pl.Series) -> pl.Series:
     found = opens.search_sorted(times, side="right").cast(pl.Int64) - 1
     return found.set(times.is_null(), None)
+
+
+def _bounds(
+    config: CalendarSessions | CustomSessions, start: date, end: date
+) -> list[tuple[int, int]]:
+    if isinstance(config, CalendarSessions):
+        return _from_calendar(config.calendar, start, end)
+    return _from_hours(config, start, end)
 
 
 def _from_calendar(code: str, start: date, end: date) -> list[tuple[int, int]]:
