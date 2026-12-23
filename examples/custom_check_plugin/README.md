@@ -24,7 +24,13 @@ checks:
   find exactly the same rows.
 - `pyproject.toml` has an entry in the group `tickcheck.checks`. The entry has the name of the check
   and points to its class. That is all tickcheck needs to find it.
-- `test_my_custom_check.py` runs it on both engines.
+- `test_my_custom_check.py` runs it on both engines. That needs pytest and DuckDB, which the extra
+  `test` installs:
+
+```
+uv pip install -e 'examples/custom_check_plugin[test]'
+pytest examples/custom_check_plugin
+```
 
 A check that compares a row with earlier ones says in `lookback` which ones it needs. Data that
 arrives in chunks relies on that. The docstrings in `tickcheck/checks/base.py` describe each part.
