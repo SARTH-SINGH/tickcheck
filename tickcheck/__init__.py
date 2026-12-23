@@ -1,6 +1,6 @@
 """Data-quality checks for market data, with the same results on Polars and DuckDB."""
 
-__version__ = "0.1.0"
+__version__ = "1.0.0"
 
 from tickcheck.config import Config, load_config
 from tickcheck.model import ConfigError, DataError, TickcheckError
