@@ -36,8 +36,11 @@ The finding shows the median and the distance that was allowed.
 | `floor` | `0.0005` | The least spread to assume, as a share of the median |
 | `min_trades` | `20` | How many earlier trades there must be before a trade is judged |
 
-`k` is high on purpose. Real prices jump far more often than normally distributed ones, and trades
-within a normal range already reach 7 times the spread in the library's own clean data.
+`k` is high on purpose, because real prices jump far more often than normally distributed ones.
+`floor` matters even more. In busy markets many trades in a row have almost the same price, so the
+spread is close to 0. On a day of real BTC-USD trades, 12 % of the trades on Coinbase would be
+reported without a floor, and none are with the defaults. The largest real move that day, on Kraken,
+was 0.23 % from the median.
 
 ## Example that fails
 

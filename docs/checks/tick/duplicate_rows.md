@@ -61,6 +61,9 @@ With the default key this passes, because the times are different.
 
 - Two real trades can be equal in every column when the feed has no trade id and coarse times. Give
   a `key` with something that is unique, or set the severity to `warn`.
+- The best bid and ask can really change and change back within one time stamp. On a day of real
+  quotes from Kraken, 353 of 1.4 million rows were equal to an earlier one for that reason, and not
+  because they were sent twice.
 - A quote or book level that is sent again with a new time is not a duplicate, because its time is
   part of the default key.
 
