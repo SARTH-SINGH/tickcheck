@@ -49,6 +49,10 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - Write long lengths of time in days, hours and minutes
 - Write the gaps between quotes like other lengths of time
 
+### Faster
+
+- Keep one row of each channel when looking for sequence gaps in chunks
+
 ### Documentation
 
 - Add the documentation site with install, quick start, configuration and check list
@@ -72,3 +76,5 @@ All notable changes to this project. Versions follow [semantic versioning](https
 - Name the kinds of lookback as in the code
 - Add the stream to the public API
 - Add guides for pipelines, data in chunks and your own checks
+- Say how to test a check of your own
+- Sequence gaps keeps one row of each channel between chunks

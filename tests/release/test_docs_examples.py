@@ -237,8 +237,17 @@ def test_the_streaming_page_says_what_each_check_keeps() -> None:
                 kept[name] = "all rows"
             case Rows(count=0):
                 kept[name] = "nothing"
-            case Rows(count=1):
-                kept[name] = "the last row of each symbol"
+            case Rows(count=1, by=by):
+                kept[name] = f"the last row of each {' and '.join(by)}"
             case Rows():
                 kept[name] = "the last rows of each symbol, as many as its `window`"
     assert listed == kept
+
+
+def test_the_plugin_page_says_how_to_test_on_both_engines() -> None:
+    text = PLUGINS.read_text(encoding="utf-8").split("## Test it\n")[1].split("\n## ")[0]
+    (commands,) = re.findall(r"^```bash\n(.*?)^```$", text, re.MULTILINE | re.DOTALL)
+
+    # The DuckDB engine needs its extra, or the test on it fails.
+    assert "tickcheck[duckdb]" in commands
+    assert "pytest tickcheck/examples/custom_check_plugin" in commands.splitlines()
