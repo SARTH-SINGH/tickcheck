@@ -304,6 +304,35 @@ def test_a_check_that_breaks_does_not_stop_the_others(monkeypatch: pytest.Monkey
     assert [result.status for result in report.results] == ["error", "fail"]
 
 
+@pytest.mark.parametrize("backend", BACKENDS)
+def test_a_lookback_that_breaks_is_the_result_of_its_check(
+    backend: Backend, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """As with any other mistake in a check, such as one from a plugin."""
+
+    def broken(*_: Any) -> Rows:
+        raise ValueError("broken on purpose")
+
+    monkeypatch.setattr(type(registry()["sequence_gaps"]), "lookback", broken)
+    frame = EDGES["monotonic_timestamps"][1]
+    setup = config("trades", {"sequence_gaps": None, "monotonic_timestamps": None})
+    bad, good = in_chunks(cut(frame, 25), setup, backend).results
+    assert (bad.status, bad.error) == ("error", "ValueError: broken on purpose")
+    alone = config("trades", {"monotonic_timestamps": None})
+    assert (good,) == tickcheck.run(frame, alone, backend=backend).results
+    assert good.status == "fail"
+    nothing = Stream(setup, backend=backend).report().results
+    assert [result.status for result in nothing] == ["error", "skipped"]
+
+
+@pytest.mark.parametrize("wrong", [None, 1, Rows])
+def test_a_lookback_of_another_type_says_so(wrong: Any, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(type(registry()["sequence_gaps"]), "lookback", lambda *_: wrong)
+    result = in_chunks([trades(5)], config("trades", {"sequence_gaps": None})).results[0]
+    assert result.status == "error"
+    assert "not Rows, Keys or Everything" in (result.error or "")
+
+
 def test_a_finding_without_a_row_needs_the_whole_data(monkeypatch: pytest.MonkeyPatch) -> None:
     """In a chunk, nobody could tell whether it is new."""
     kind, frame, _ = EDGES["missing_bars"]
