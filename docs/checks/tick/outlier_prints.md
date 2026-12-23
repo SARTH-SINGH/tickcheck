@@ -74,5 +74,7 @@ fail 1
   are reported until they fill about half of the window.
 - Prices that are wrong by less than about 0.9 % pass with the defaults.
 - After a long break, such as a night, the first trades are compared with those from before it.
+- For prices below about 1e-307, close to the smallest number a float can hold, Polars and DuckDB
+  round the median differently. They can then report different trades.
 
 How often it is right on injected errors is on the [scores page](../../scores.md).
