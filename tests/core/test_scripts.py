@@ -2,6 +2,8 @@
 
 import importlib.util
 import json
+import os
+import sys
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -15,20 +17,25 @@ SCRIPTS = Path(__file__).parent.parent.parent / "scripts"
 Main = Callable[[list[str]], int]
 
 
-def load(name: str) -> Main:
+def load_module(name: str) -> Any:
     spec = importlib.util.spec_from_file_location(name, SCRIPTS / f"{name}.py")
     assert spec
     assert spec.loader
     module = importlib.util.module_from_spec(spec)
     monkey = pytest.MonkeyPatch()
     with monkey.context() as patch:
-        patch.setitem(__import__("sys").modules, name, module)
+        patch.setitem(sys.modules, name, module)
         spec.loader.exec_module(module)
-    main: Main = module.main
+    return module
+
+
+def load(name: str) -> Main:
+    main: Main = load_module(name).main
     return main
 
 
 score, compare = load("score"), load("compare_reports")
+verify = load_module("verify_phase1")
 
 
 @pytest.fixture
@@ -147,3 +154,50 @@ def test_files_that_cannot_be_compared(files: dict[str, Path], tmp_path: Path) -
     assert compare([str(files["polars"]), "nope.json"]) == 2
     assert compare([str(files["polars"]), str(tmp_path / "list.json")]) == 2
     assert compare([]) == 2
+
+
+@pytest.fixture
+def with_commands(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Lets `python` and `tickcheck` be the ones that run this test."""
+    here = str(Path(sys.executable).parent)
+    monkeypatch.setenv("PATH", here + os.pathsep + os.environ["PATH"])
+
+
+@pytest.mark.usefixtures("with_commands")
+@pytest.mark.parametrize("kind", ["trades", "quotes", "bars"])
+def test_verify_prints_pass_and_fail(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: str
+) -> None:
+    folder = tmp_path / "with a space"
+    folder.mkdir()
+    lines = verify.data_lines(kind, 60_000, folder, run="")
+    assert verify.report(lines, SCRIPTS.parent)
+    out = capsys.readouterr().out
+    assert (out.count("PASS "), out.count("FAIL ")) == (5, 0)
+    assert out.endswith("5 of 5 passed\n")
+
+    labels = folder / f"{kind}_labels.json"
+    truth = json.loads(labels.read_text())
+    truth["checks"]["duplicate_rows"][0]["row"] += 1
+    labels.write_text(json.dumps(truth))
+    assert not verify.report(lines[1:], SCRIPTS.parent)
+    out = capsys.readouterr().out
+    assert (out.count("PASS "), out.count("FAIL ")) == (3, 1)
+    assert "exit code 1, expected 0" in out
+    assert "duplicate_rows          precision=0.750 recall=0.750" in out
+
+
+@pytest.mark.usefixtures("with_commands")
+def test_verify_looks_at_the_exit_code_and_at_the_text(tmp_path: Path) -> None:
+    say = "python -c 'print(1); exit(3)'"
+    assert verify.Line(say, code=3, prints=("1",)).problem(tmp_path) is None
+    assert "exit code 3, expected 0" in verify.Line(say).problem(tmp_path)
+    assert "didn't print '2'" in verify.Line(say, code=3, prints=("2",)).problem(tmp_path)
+    assert not verify.report([], tmp_path)
+
+
+def test_verify_never_works_in_a_folder_that_is_there(tmp_path: Path) -> None:
+    with pytest.raises(FileExistsError):
+        verify.main(["--work", str(tmp_path)])
+    with pytest.raises(SystemExit):
+        verify.main(["--only", "score.py"])
