@@ -4,6 +4,7 @@ import re
 import tomllib
 from collections.abc import Hashable, Mapping
 from datetime import date
+from difflib import get_close_matches
 from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -126,14 +127,30 @@ def load_config(source: "Config | Mapping[str, Any] | str | Path") -> Config:
     return _validate(_read(path), str(path))
 
 
-def explain(error: ValidationError) -> list[str]:
+def _known_keys(model: type[BaseModel] | None, parents: list[str]) -> list[str]:
+    if model is None:
+        return []
+    if not parents:
+        return sorted(model.model_fields)
+    if model is Config:
+        if len(parents) == 2 and parents[0] == "checks":
+            return sorted(CheckConfig.model_fields)
+        if parents == ["sessions"]:
+            return sorted({*CalendarSessions.model_fields, *CustomSessions.model_fields})
+    return []
+
+
+def explain(error: ValidationError, model: type[BaseModel] | None = None) -> list[str]:
     """One line for each mistake, naming the key and where it is."""
     lines = []
     for item in error.errors():
         *parents, last = [str(part) for part in item["loc"]] or [""]
         where = f" in {'.'.join(parents)}" if parents else ""
         if item["type"] == "extra_forbidden":
-            lines.append(f"unknown key {last!r}{where}")
+            known = _known_keys(model, parents)
+            close = get_close_matches(last, known, n=1) if known else []
+            hint = f" Did you mean {close[0]!r}?" if close else ""
+            lines.append(f"unknown key {last!r}{where}{hint}")
         elif item["type"] == "missing":
             lines.append(f"missing key {last!r}{where}")
         else:
@@ -147,7 +164,9 @@ def _validate(values: Mapping[str, Any], name: str) -> Config:
     try:
         return Config.model_validate(values)
     except ValidationError as error:
-        raise ConfigError("\n".join(f"{name}: {line}" for line in explain(error))) from error
+        raise ConfigError(
+            "\n".join(f"{name}: {line}" for line in explain(error, model=Config))
+        ) from error
 
 
 def _read(path: Path) -> Mapping[str, Any]:

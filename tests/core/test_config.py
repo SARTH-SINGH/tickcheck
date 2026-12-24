@@ -71,10 +71,10 @@ def test_a_config_object_is_returned_unchanged() -> None:
 @pytest.mark.parametrize(
     ("text", "expected"),
     [
-        ("kind: trades\nkindd: quotes\n", "unknown key 'kindd'"),
+        ("kind: trades\nkindd: quotes\n", "unknown key 'kindd' Did you mean 'kind'?"),
         (
             "kind: trades\nchecks:\n  stale_quotes:\n    sevrity: warn\n",
-            "unknown key 'sevrity' in checks.stale_quotes",
+            "unknown key 'sevrity' in checks.stale_quotes Did you mean 'severity'?",
         ),
         ("checks: {}\n", "missing key 'kind'"),
         ("kind: trade\n", "kind: "),
@@ -119,6 +119,13 @@ def test_unreadable_files(tmp_path: Path, name: str, text: str, expected: str) -
     with pytest.raises(ConfigError) as caught:
         load_config(write(tmp_path, name, text))
     assert expected in str(caught.value)
+
+
+def test_misspelled_check_param_is_suggested() -> None:
+    from tickcheck.runner import plan_check
+
+    with pytest.raises(ConfigError, match=r"unknown key 'windw' Did you mean 'window'\?"):
+        plan_check("outlier_prints", {"windw": 10}, "trades")
 
 
 def test_missing_and_undecodable_files(tmp_path: Path) -> None:

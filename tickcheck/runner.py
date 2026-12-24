@@ -104,7 +104,7 @@ def plan_check(name: str, params: Mapping[str, Any], kind: Kind) -> tuple[AnyChe
     try:
         return check, check.Params.model_validate(params)
     except ValidationError as error:
-        lines = (f"checks.{name}.params: {line}" for line in explain(error))
+        lines = (f"checks.{name}.params: {line}" for line in explain(error, model=check.Params))
         raise ConfigError("\n".join(lines)) from error
 
 
