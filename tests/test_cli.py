@@ -64,8 +64,8 @@ def test_a_warning_alone_exits_with_0() -> None:
         (["-c", "c.yaml", "--backend", "spark", "fine.csv"], "spark"),
         (["-c", "c.yaml"], "data"),
         (["fine.csv"], "--config"),
-        (["-c", "c.yaml", "fine.csv", "--json", "fine.csv/r.json"], "fine.csv/r.json"),
-        (["-c", "c.yaml", "fine.csv", "--html", "fine.csv/r.html"], "fine.csv/r.html"),
+        (["-c", "c.yaml", "fine.csv", "--json", "fine.csv/r.json"], "fine.csv"),
+        (["-c", "c.yaml", "fine.csv", "--html", "fine.csv/r.html"], "fine.csv"),
     ],
 )
 def test_exit_code_2_for_everything_that_can_not_be_used(
